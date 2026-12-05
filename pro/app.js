@@ -510,9 +510,11 @@ function closeQuick(){$('quickModal').classList.remove('open');quickKind=null;qu
 /* ================= JOB FORM ================= */
 // New numbers use the company's current prefix; numbers already issued are never rewritten.
 function nextNoPreview(){const p=companyJobPrefix();return (p?p+'-':'')+todayISO().slice(0,4)+'-'+String(state.seq).padStart(3,'0');}
+let jobFormBase=null;   // the job card as it was when the form opened (DVI Cloud combining)
 function openJobModal(id){
  editingJobId=id||null;
  const j=id?state.jobs.find(x=>x.id===id):null;
+ jobFormBase=j?JSON.parse(JSON.stringify(j)):null;
  $('jmTitle').textContent=j?('Edit '+j.no):'New Job Card';
  $('f_no').value=j?j.no:nextNoPreview();
  $('f_event').value=j?j.event:'';
@@ -808,6 +810,12 @@ function saveJobForm(){
  let j;
  if(editingJobId){
   j=state.jobs.find(x=>x.id===editingJobId);
+  let putBack=false;
+  if(!j&&jobFormBase&&jobFormBase.id===editingJobId){j=JSON.parse(JSON.stringify(jobFormBase));state.jobs.push(j);putBack=true;}   // deleted on another device while this form was open
+  if(!j){toast('This job card no longer exists','err');return;}
+  // What this form did not change keeps any newer value that arrived from another device while it was open.
+  if(jobFormBase&&jobFormBase.id===j.id&&typeof DviMerge!=='undefined')Object.assign(fields,DviMerge.mergeForm('jobs',jobFormBase,fields,j,['updatedAt','updatedDeviceId','updatedDeviceName']));
+  if(putBack)j.history.push({ts:Date.now(),text:'Put back: this job card was deleted on another device while it was being edited here'});
   const old=j.status,roleNote=roleOverrideHistory(j.crew,fields.crew);Object.assign(j,fields);
   j.history.push({ts:Date.now(),text:old!==j.status?('Updated · status '+old+' → '+j.status):'Details updated'});
   if(roleNote)j.history.push({ts:Date.now(),text:roleNote});
@@ -1947,7 +1955,7 @@ function importJSON(inp){
    const d=normalizeImportedState(raw);
    if(!d||!Array.isArray(d.jobs))throw 0;
    const label='validated local backup';
-   confirmBox('Replace ALL current data with this '+label+' ('+d.jobs.length+' job cards)?',()=>{state=ensureStateShape(d);syncCompanyBranding();save();renderAll();toast('Backup restored ✓');});
+   confirmBox('Replace ALL current data with this '+label+' ('+d.jobs.length+' job cards)?'+(typeof cloudLiveEnabled==='function'&&cloudLiveEnabled()?' With DVI Cloud on, every device gets these records.':''),()=>{state=ensureStateShape(d);syncCompanyBranding();if(typeof DviCloudMarkForce==='function')DviCloudMarkForce();save();renderAll();toast('Backup restored ✓');});
   }catch(e){toast('Invalid backup: '+(e.message||'unrecognised file'),'err');}
   inp.value='';
  };
@@ -1968,8 +1976,9 @@ function exportCSV(){
  toast('CSV exported ✓');
 }
 function clearAll(){
- confirmBox('⚠ Delete ALL data — job cards, clients, venues, technicians, everything? A company profile saved in Resources is kept. Consider exporting a backup first.',()=>{
+ confirmBox('⚠ Delete ALL data — job cards, clients, venues, technicians, everything? A company profile saved in Resources is kept. Consider exporting a backup first.'+(typeof cloudLiveEnabled==='function'&&cloudLiveEnabled()?' DVI Cloud keeps the shared records, and this device gets them back at the next sync.':''),()=>{
   const keep=state&&state.company&&!isLegacyDefaultCompany(state.company)?Object.assign({},state.company):null;
+  if(typeof DviCloudForget==='function')DviCloudForget();   // with DVI Cloud on, this device gets the shared records back at the next sync
   seed(keep);
   renderAll();toast('All data cleared — fresh start','err');
  });

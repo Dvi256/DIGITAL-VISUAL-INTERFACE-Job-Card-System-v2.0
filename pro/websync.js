@@ -1,26 +1,27 @@
 /* DVI Cloud sync for the Pro look on the website (docs/WEBSITE_SWITCH_PLAN.md).
 
-   Pro uses the same saved records (dvi_jobcards_v1), the same device settings and the same connector as Classic,
-   and follows Classic's rule: the copy with the newest change wins. It takes the newest copy when the page
-   opens, every 15 seconds and when the window is focused, and sends after each save.
+   Pro uses the same saved records (dvi_jobcards_v1), the same device settings, the same connector and, since
+   December 2026, the same sync as Classic (dvi-cloud-engine.js with dvi-merge.js, sync protocol 2): changes made
+   on several devices are combined record by record and field by field, instead of one device's copy replacing
+   the rest. It syncs when the page opens, asks every 15 seconds and when the window is focused whether anything
+   changed (a few bytes), and sends after each save.
 
-   Stricter than Classic, to protect the office records:
-   - nothing is sent until one download has succeeded in this page;
-   - a device that has never synced takes the cloud's records (its own earlier copy is kept aside);
-   - a copy with far fewer job cards than the cloud holds is never sent by itself: the person must choose
-     Restore Latest (take the cloud's) or Sync Now and confirm (send this device's);
+   Kept from before, to protect the office records:
+   - nothing is sent before the cloud's records have been read in this page (the engine always reads first);
+   - a device that has never synced keeps its earlier copy aside in this browser, and only its own job cards
+     (with the clients, venues, crew … they point to) join the cloud's records;
+   - a copy that suddenly lacks many records never deletes them everywhere (dvi-merge.js);
    - records Pro cannot read are never replaced: Pro stops and sends the person back to Classic;
    - cloud records Pro cannot read are neither loaded nor overwritten.
 
-   Loaded after app.js. It replaces app.js's inert cloud hooks; it has no storage of its own. */
+   Loaded after app.js, dvi-merge.js and dvi-cloud-engine.js. It replaces app.js's inert cloud hooks; it has no
+   storage of its own. */
 (function(){
  'use strict';
  const DEFAULT_ENDPOINT='https://script.google.com/macros/s/AKfycbx5ckvFIKHAFpT-D9XNs-jPIi7ug_rz85JXytxFp8KdIeARcO_K1Hurvue-obAMizNh/exec';   // the connector Classic uses, read from the Classic page at build time
  const TEST_ENDPOINT='';       // empty in the published build
  const POLL_MS=15000;
- const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
- let cfg=null,busy=false,pending=false,saveTimer=null,liveTimer=null,pulledOnce=false,remoteUnreadable=false;
- let remoteJobs=null,heldToasted=false;   // job cards in the cloud's copy at the last download in this page
+ let cfg=null,saveTimer=null,liveTimer=null,remoteUnreadable=false,engine=null;
  let status={kind:'',title:'DVI Cloud',detail:''};
 
  const blocked=()=>!!window.DVI_WEB_BLOCKED;
@@ -43,27 +44,6 @@
  function writeConfig(){try{localStorage.setItem(CLOUD_KEY,JSON.stringify(cfg));}catch(e){}}
  const ready=()=>endpointKind(cfg&&cfg.endpoint)==='webapp';
  const enabled=()=>!!(cfg&&cfg.auto&&ready()&&!blocked()&&!remoteUnreadable);
-
- // Newest change in a copy of the records (Classic's cloudStateStamp).
- function stamp(s){
-  if(!s)return 0;
-  const stamps=[s.meta&&s.meta.updatedAt,s.meta&&s.meta.cloudUpdatedAt];
-  if(Array.isArray(s.jobs))s.jobs.forEach(j=>stamps.push(j.updatedAt,j.createdAt));
-  return Math.max(0,...stamps.map(Number).filter(Boolean));
- }
- // What to do with the cloud's copy on an automatic check. Pure, so it can be tested.
- function decide(v){
-  if(!v.localJobs||v.remote>v.local)return 'take';
-  if(v.firstEver&&v.remoteJobs)return 'take-first';
-  if(v.local>v.remote&&!v.same)return shrinks(v.localJobs,v.remoteJobs)?'hold':'send';
-  return 'none';
- }
- // Sending would replace the cloud's records with far fewer job cards: an empty or foreign copy, not an edit.
- function shrinks(localCount,remoteCount){return remoteCount>=4&&localCount<remoteCount/2;}
- function hold(){
-  setStatus('err','Not sent: far fewer job cards here','This device has '+state.jobs.length+' job cards, DVI Cloud has '+remoteJobs+'. In Resources: Restore Latest takes the cloud\'s records; Sync Now sends this device\'s.');
-  if(!heldToasted){heldToasted=true;toast('Not sent to DVI Cloud: this device has '+state.jobs.length+' job cards and the cloud has '+remoteJobs+'. Open Resources › DVI Cloud to choose.','err');}
- }
 
  function setStatus(kind,title,detail){
   status={kind:kind||'',title:title||'DVI Cloud',detail:detail||''};
@@ -109,96 +89,61 @@
   await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
  }
 
- // Put a newer copy in place of this device's, through Pro's own save (no time stamp added, nothing sent).
- function adopt(next,label){
+ // Put combined records in place of this device's, through Pro's own save (no time stamp added, nothing sent).
+ function adopt(next,info){
   state=ensureStateShape(next);
   syncCompanyBranding();
   save({cloud:false,touch:false});
   renderAll();
   if(typeof refreshDocumentTitle==='function')refreshDocumentTitle();
-  if(label)toast(label);
  }
-
- async function pull(opts){
-  opts=opts||{};
-  if(blocked()||!cfg||!ready()){showReady();return false;}
-  if(busy)return false;
-  let sendAfter=false,ok=false;
-  busy=true;setStatus('busy','Syncing…','Getting the latest records from DVI Cloud.');
+ // Another tab on this device (Classic, or another Pro tab) saved: work on its copy.
+ function refresh(){
+  let raw=null;try{raw=localStorage.getItem(DB);}catch(e){}
+  if(raw===null||raw===committedRawJSON)return;
   try{
-   const res=await jsonp('load');
-   if(!res.ok)throw new Error(res.error||'Cloud sync failed');
-   const firstEver=!cfg.lastPull;
-   cfg.lastPull=Date.now();cfg.lastOk=cfg.lastPull;if(res.driveFileUrl||(res.meta&&res.meta.driveFileUrl))cfg.driveUrl=res.driveFileUrl||res.meta.driveFileUrl;writeConfig();
-   pulledOnce=true;ok=true;
-   if(!res.state||!Array.isArray(res.state.jobs)){showReady();if(!opts.auto)toast('DVI Cloud is empty.');return true;}
-   let next;
-   try{next=ensureStateShape(DviScheduling.normalizeBackup(res.state,{lenient:true}));}
-   catch(error){remoteUnreadable=true;showReady();toast('The cloud records could not be read in Pro. Nothing was changed. Please use Classic.','err');return false;}
-   const local=stamp(state),remote=stamp(next),same=JSON.stringify(state)===JSON.stringify(next);
-   remoteJobs=next.jobs.length;
-   let held=false;
-   if(opts.auto){
-    const what=decide({localJobs:state.jobs.length,remoteJobs:next.jobs.length,local,remote,same,firstEver});
-    if(what==='take')adopt(next,opts.live?'':'Latest records loaded from DVI Cloud');
-    else if(what==='take-first'){
-     try{localStorage.setItem(DB+'_before_first_sync',JSON.stringify(state));}catch(e){}
-     adopt(next,'This device had not synced before, so the DVI Cloud records were loaded. Its earlier records were kept aside in this browser.');
-    }else if(what==='send')sendAfter=true;
-    else if(what==='hold')held=true;
-   }else if(same)toast('This device already matches the cloud');
-   else if(state.jobs.length)confirmBox('Replace this device with the latest DVI Cloud data ('+next.jobs.length+' job cards)?',()=>{adopt(next,'Cloud data downloaded');heldToasted=false;showReady();});
-   else adopt(next,'Cloud data downloaded');
-   if(held)hold();else showReady();
-   return true;
-  }catch(e){
-   setStatus('err',navigator.onLine===false?'Offline':'DVI Cloud error',(e&&e.message)||'Unable to sync');
-   if(!opts.auto)toast((e&&e.message)||'DVI Cloud sync failed','err');
-   return false;
-  }finally{
-   busy=false;
-   if(sendAfter||(ok&&pending)){pending=false;setTimeout(()=>push({silent:true}),120);}
+   const next=ensureStateShape(DviScheduling.normalizeBackup(JSON.parse(raw),{lenient:true}));
+   committedRawJSON=raw;state=next;syncCompanyBranding();committedStateJSON=JSON.stringify(state);
+   renderAll();
+  }catch(_){}
+ }
+ // DVI Cloud's records, as Pro reads its own. Records Pro cannot read stop the sync on this page.
+ function normalize(s){
+  try{return ensureStateShape(DviScheduling.normalizeBackup(s,{lenient:true}));}
+  catch(error){
+   remoteUnreadable=true;configureLive();
+   throw new Error('The cloud records could not be read in Pro. Nothing was changed. Please use Classic.');
   }
  }
- async function push(opts){
-  opts=opts||{};
-  if(blocked()||remoteUnreadable||!cfg||!ready()){showReady();return false;}
-  if(!pulledOnce){pending=true;pull({auto:true,live:true});return false;}   // never send before a download has succeeded
-  if(busy){pending=true;return false;}
-  if(!opts.force&&remoteJobs!==null&&shrinks(state.jobs.length,remoteJobs)){hold();return false;}
-  busy=true;setStatus('busy','Syncing…','Sending this device\'s records to DVI Cloud.');
-  try{
-   state.meta=Object.assign({},state.meta,{cloudUpdatedAt:Date.now()});
-   save({cloud:false});
-   await post({action:'save',client:cloudClientId(),clientName:currentDeviceName(),savedAt:Date.now(),state});
-   await wait(1200);
-   const meta=await jsonp('meta',{},9000).catch(()=>({ok:true}));
-   if(meta&&!meta.ok)throw new Error(meta.error||'Cloud did not confirm the upload');
-   remoteJobs=state.jobs.length;heldToasted=false;
-   cfg.lastPush=Date.now();cfg.lastOk=cfg.lastPush;writeConfig();
-   showReady();
-   if(!opts.silent)toast('DVI Cloud updated');
-   return true;
-  }catch(e){
-   setStatus('err',navigator.onLine===false?'Offline':'DVI Cloud error',(e&&e.message)||'Unable to sync');
-   if(!opts.silent)toast((e&&e.message)||'DVI Cloud sync failed','err');
-   return false;
-  }finally{
-   busy=false;
-   if(pending&&enabled()){pending=false;schedule();}
-  }
+ function cloud(){
+  if(engine)return engine;
+  engine=DviCloudEngine.create({
+   db:DB,appVersion:'8.2-pro-web',
+   endpoint:()=>(cfg||readConfig()).endpoint,
+   jsonp,post,
+   getState:()=>state,
+   refresh,adopt,normalize,
+   clientId:cloudClientId,deviceName:()=>(cfg||readConfig()).deviceName,uid,
+   status:(kind,title,detail)=>{if(kind==='ok')showReady();else setStatus(kind,title,detail);},
+   note:(text,type)=>toast(text,type),
+   synced:info=>{const now=Date.now();cfg.lastPull=now;cfg.lastOk=now;if(info&&info.sent)cfg.lastPush=now;writeConfig();showReady();}
+  });
+  return engine;
+ }
+ function sync(opts){
+  if(blocked()||remoteUnreadable||!cfg||!ready()){showReady();return Promise.resolve({ok:false});}
+  return cloud().sync(opts);
  }
  function schedule(){
   if(!enabled())return;
-  if(busy){pending=true;return;}
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>push({silent:true}),1000);
+  saveTimer=setTimeout(()=>sync({live:true}),1000);
  }
  function configureLive(){
   if(!enabled()){if(liveTimer){clearInterval(liveTimer);liveTimer=null;}return;}
-  if(!liveTimer)liveTimer=setInterval(()=>{if(!document.hidden)pull({auto:true,live:true});},POLL_MS);
+  if(!liveTimer)liveTimer=setInterval(()=>{if(!document.hidden)sync({live:true,quick:true});},POLL_MS);
  }
- function focusSync(){if(enabled())pull({auto:true,live:true});}
+ function focusSync(){if(enabled())sync({live:true,quick:true});}
 
  function cover(id,html){
   const el=document.createElement('div');el.id=id;el.setAttribute('role','alertdialog');
@@ -218,18 +163,23 @@
  window.cloudFocusSync=focusSync;
  window.cloudLiveEnabled=enabled;
  window.cloudEndpointReady=ready;
- window.cloudPull=()=>pull({});
- window.cloudPush=push;
- window.cloudPushManual=()=>{
-  if(!pulledOnce){pull({auto:true});return;}
-  if(remoteJobs!==null&&shrinks(state.jobs.length,remoteJobs))confirmBox('Replace the DVI Cloud records ('+remoteJobs+' job cards) with this device\'s '+state.jobs.length+'? Everyone will get this device\'s records.',()=>push({force:true}));
-  else push({});
+ // Restore Latest: DVI Cloud's records as they are; this device's own copy is kept aside in this browser.
+ window.cloudPull=()=>{
+  if(blocked()||remoteUnreadable||!cfg||!ready()){showReady();return;}
+  confirmBox('Replace this device\'s records with DVI Cloud\'s? This device\'s own copy is kept aside in this browser.',()=>sync({restore:true}).then(r=>{if(r&&r.ok&&!r.queued)toast(r.empty?'DVI Cloud is empty.':'Latest records loaded from DVI Cloud');}));
  };
- window.cloudTest=()=>pull({auto:true});
+ window.cloudPush=opts=>sync({live:!!(opts&&opts.silent)});
+ // Sync Now: combine this device's records with DVI Cloud's.
+ window.cloudPushManual=()=>sync({}).then(r=>{if(r&&r.ok&&!r.queued)toast(r.sent?'DVI Cloud updated: changes from every device combined':'This device matches DVI Cloud');});
+ window.cloudTest=()=>sync({});
  window.renderCloudStatus=()=>setStatus(status.kind,status.title,status.detail);
  window.setCloudStatus=setStatus;
  window.sandboxNotice=()=>toast('That is not available in Pro on the website yet. Please use Classic for it.');
- window.DviWebSync={stamp,decide,shrinks,endpointKind,pull,push,status:()=>Object.assign({},status),pulledOnce:()=>pulledOnce};
+ // Import Backup (app.js): the imported records become the records on every device.
+ window.DviCloudMarkForce=()=>{if(enabled())cloud().markForce();};
+ // Clear All Data (app.js): this device starts again from the shared records.
+ window.DviCloudForget=()=>{if(cfg&&ready())cloud().forget();};
+ window.DviWebSync={endpointKind,sync,status:()=>Object.assign({},status),engine:()=>cloud()};
 
  // ---- start
  readConfig();
@@ -254,6 +204,6 @@
  if(enabled()){
   // Hold the page until the newest records are in, so nobody edits an old copy. Gives way if the cloud does not answer.
   const first=cover('proFirstSync','<p style="margin:0">Getting the latest records from DVI Cloud…</p>');
-  pull({auto:true}).finally(()=>{first.remove();configureLive();});
+  sync({live:true}).finally(()=>{first.remove();configureLive();});
  }
 })();
