@@ -69,8 +69,23 @@
   for(const k in (extra||{}))if(extra[k]!=null)u.searchParams.set(k,extra[k]);
   return u.toString();
  }
- // The connector answers downloads as a script that calls back (as Classic uses it).
- function jsonp(action,extra,timeoutMs){
+ // Downloads go without this browser's Google sign-in. A browser signed in to more than one Google account is
+ // otherwise sent to Google's "Sorry, unable to open the file" page (found on 5 Dec 2026). If this way fails, the
+ // older way is tried: the connector also answers as a script that calls back (as Classic uses it).
+ async function jsonp(action,extra,timeoutMs){
+  timeoutMs=timeoutMs||16000;
+  if(typeof fetch==='function'&&typeof AbortController==='function'){
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeoutMs);
+   try{
+    const r=await fetch(url(action,extra),{credentials:'omit',signal:ctl.signal});
+    if(r.ok){const data=await r.json();if(data&&typeof data==='object')return data;}
+   }catch(e){
+    if(ctl.signal.aborted)throw new Error('DVI Cloud did not answer.');
+   }finally{clearTimeout(timer);}
+  }
+  return scriptCall(action,extra,timeoutMs);
+ }
+ function scriptCall(action,extra,timeoutMs){
   return new Promise((resolve,reject)=>{
    let script,timer;
    const cb='dviCloudCb_'+uid().replace(/\W/g,'');
