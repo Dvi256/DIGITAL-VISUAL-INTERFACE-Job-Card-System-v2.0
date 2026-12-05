@@ -851,6 +851,76 @@ tbody tr:hover{background:rgba(255,255,255,.025);box-shadow:none}
 .look-btn[aria-pressed="false"]:hover{background:rgba(247,168,27,.14)}
 .look-btn:focus-visible{outline:2px solid var(--gold-l);outline-offset:-2px}
 @media (max-width:760px){.look-btn{padding:7px 9px;font-size:10px;letter-spacing:.04em}}
+
+/* ===== ROTARY COLOUR SYSTEM (Rotary brand book, June 2024) =====
+   Colours are used pure, never tinted: the vibrant colour for edges and fills, its bright partner for text on the dark panels.
+   - Action buttons: each action has its own colour, on every screen (matched by the function the button calls).
+   - Job cards: the colour of their kind of event (EVENT_FAMILIES), in the job list, the job card and every Schedule view.
+   - Menu icons, job card tabs and priorities carry their own colours. */
+:root{--r-gold:#f7a81b;--r-lemonade:#ffd100;--r-cider:#c36d15;--r-peach:#ffc56e;--r-sky:#00a2e0;--r-azure:#0067c8;--r-powder:#b9d9eb;--r-cranberry:#d41367;--r-bubblegum:#e96bb0;--r-cardinal:#e02927;--r-coral:#ff8189;--r-turquoise:#00adbb;--r-aquamarine:#5fd0df;--r-orange:#ff7600;--r-tangerine:#ff8f1c;--r-violet:#901f93;--r-amethyst:#a05cbf;--r-grass:#009739;--r-keylime:#93d500;--r-pewter:#898a8d;--r-smoke:#b1b1b1;--r-ink:#06070b}
+/* action buttons */
+.ghost-btn[onclick*="downloadJobPdf("]{--ac:var(--r-cranberry);--ac-tx:var(--r-bubblegum);--ac-on:#fff}
+.ghost-btn[onclick*="exportJSON("]{--ac:var(--r-cranberry);--ac-tx:var(--r-bubblegum);--ac-on:#fff}
+.ghost-btn[onclick*="exportCSV("]{--ac:var(--r-cranberry);--ac-tx:var(--r-bubblegum);--ac-on:#fff}
+.ghost-btn[onclick*="downloadOpsSummary("]{--ac:var(--r-cranberry);--ac-tx:var(--r-bubblegum);--ac-on:#fff}
+.ghost-btn[onclick*="printDeliveryNote("]{--ac:var(--r-turquoise);--ac-tx:var(--r-aquamarine);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="addJobToCalendar("]{--ac:var(--r-azure);--ac-tx:var(--r-sky);--ac-on:#fff}
+.ghost-btn[onclick*="openDviCalendar("]{--ac:var(--r-azure);--ac-tx:var(--r-sky);--ac-on:#fff}
+.ghost-btn[onclick*="openDviIcal("]{--ac:var(--r-azure);--ac-tx:var(--r-sky);--ac-on:#fff}
+.ghost-btn[onclick*="copyDviCalendarId("]{--ac:var(--r-azure);--ac-tx:var(--r-sky);--ac-on:#fff}
+.ghost-btn[onclick*="duplicateJob("]{--ac:var(--r-violet);--ac-tx:var(--r-amethyst);--ac-on:#fff}
+.ghost-btn[onclick*="openJobModal('"]{--ac:var(--r-grass);--ac-tx:var(--r-keylime);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="openQuickAdd("]{--ac:var(--r-grass);--ac-tx:var(--r-keylime);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="'Cancelled')"]{--ac:var(--r-orange);--ac-tx:var(--r-tangerine);--ac-on:var(--r-ink)}
+.ghost-btn.danger{--ac:var(--r-cardinal);--ac-tx:var(--r-coral);--ac-on:#fff}
+.ghost-btn[onclick*="askDeleteJob("]{--ac:var(--r-cardinal);--ac-tx:var(--r-coral);--ac-on:#fff}
+.ghost-btn[onclick*="clearAll("]{--ac:var(--r-cardinal);--ac-tx:var(--r-coral);--ac-on:#fff}
+.ghost-btn[onclick*="removeItem("]{--ac:var(--r-cardinal);--ac-tx:var(--r-coral);--ac-on:#fff}
+.ghost-btn[onclick*="cloudPushManual("]{--ac:var(--r-sky);--ac-tx:var(--r-powder);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="cloudPull("]{--ac:var(--r-sky);--ac-tx:var(--r-powder);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="cloudTest("]{--ac:var(--r-sky);--ac-tx:var(--r-powder);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="cloudOpenDriveBackup("]{--ac:var(--r-sky);--ac-tx:var(--r-powder);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="copyCloudScript("]{--ac:var(--r-sky);--ac-tx:var(--r-powder);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="openAppsScriptSetup("]{--ac:var(--r-sky);--ac-tx:var(--r-powder);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="addEquipRow("]{--ac:var(--r-cider);--ac-tx:var(--r-peach);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="planHire("]{--ac:var(--r-cider);--ac-tx:var(--r-peach);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="addStarterTypes("]{--ac:var(--r-cider);--ac-tx:var(--r-peach);--ac-on:var(--r-ink)}
+.ghost-btn[onclick*="addCrewRow("]{--ac:var(--r-cranberry);--ac-tx:var(--r-bubblegum);--ac-on:#fff}
+.ghost-btn:is([onclick*="downloadJobPdf("],[onclick*="exportJSON("],[onclick*="exportCSV("],[onclick*="downloadOpsSummary("],[onclick*="printDeliveryNote("],[onclick*="addJobToCalendar("],[onclick*="openDviCalendar("],[onclick*="openDviIcal("],[onclick*="copyDviCalendarId("],[onclick*="duplicateJob("],[onclick*="openJobModal('"],[onclick*="openQuickAdd("],[onclick*="'Cancelled')"],.danger,[onclick*="askDeleteJob("],[onclick*="clearAll("],[onclick*="removeItem("],[onclick*="cloudPushManual("],[onclick*="cloudPull("],[onclick*="cloudTest("],[onclick*="cloudOpenDriveBackup("],[onclick*="copyCloudScript("],[onclick*="openAppsScriptSetup("],[onclick*="addEquipRow("],[onclick*="planHire("],[onclick*="addStarterTypes("],[onclick*="addCrewRow("]){border-color:var(--ac);color:var(--ac-tx);background:var(--panel)}
+.ghost-btn:is([onclick*="downloadJobPdf("],[onclick*="exportJSON("],[onclick*="exportCSV("],[onclick*="downloadOpsSummary("],[onclick*="printDeliveryNote("],[onclick*="addJobToCalendar("],[onclick*="openDviCalendar("],[onclick*="openDviIcal("],[onclick*="copyDviCalendarId("],[onclick*="duplicateJob("],[onclick*="openJobModal('"],[onclick*="openQuickAdd("],[onclick*="'Cancelled')"],.danger,[onclick*="askDeleteJob("],[onclick*="clearAll("],[onclick*="removeItem("],[onclick*="cloudPushManual("],[onclick*="cloudPull("],[onclick*="cloudTest("],[onclick*="cloudOpenDriveBackup("],[onclick*="copyCloudScript("],[onclick*="openAppsScriptSetup("],[onclick*="addEquipRow("],[onclick*="planHire("],[onclick*="addStarterTypes("],[onclick*="addCrewRow("]):hover{background:var(--ac);border-color:var(--ac);color:var(--ac-on)}
+.ghost-btn:is([onclick*="downloadJobPdf("],[onclick*="exportJSON("],[onclick*="exportCSV("],[onclick*="downloadOpsSummary("],[onclick*="printDeliveryNote("],[onclick*="addJobToCalendar("],[onclick*="openDviCalendar("],[onclick*="openDviIcal("],[onclick*="copyDviCalendarId("],[onclick*="duplicateJob("],[onclick*="openJobModal('"],[onclick*="openQuickAdd("],[onclick*="'Cancelled')"],.danger,[onclick*="askDeleteJob("],[onclick*="clearAll("],[onclick*="removeItem("],[onclick*="cloudPushManual("],[onclick*="cloudPull("],[onclick*="cloudTest("],[onclick*="cloudOpenDriveBackup("],[onclick*="copyCloudScript("],[onclick*="openAppsScriptSetup("],[onclick*="addEquipRow("],[onclick*="planHire("],[onclick*="addStarterTypes("],[onclick*="addCrewRow("]) svg.ni{stroke:currentColor}
+/* menu icons */
+.navbtn svg.ni{transition:none}
+.navbtn[data-view="dashboard"] svg.ni{stroke:var(--r-sky)}
+.navbtn[data-view="jobs"] svg.ni{stroke:var(--r-gold)}
+.navbtn[data-view="schedule"] svg.ni{stroke:var(--r-bubblegum)}
+.navbtn[data-view="stock"] svg.ni{stroke:var(--r-turquoise)}
+.navbtn[data-view="settings"] svg.ni{stroke:var(--r-smoke)}
+/* job card tabs */
+.jd-tab[onclick*="'Equipment'"].on{border-bottom-color:var(--r-cider)}.jd-tab[onclick*="'Equipment'"] em{color:var(--r-peach)}
+.jd-tab[onclick*="'Crew'"].on{border-bottom-color:var(--r-cranberry)}.jd-tab[onclick*="'Crew'"] em{color:var(--r-bubblegum)}
+.jd-tab[onclick*="'Notes'"].on{border-bottom-color:var(--r-lemonade)}.jd-tab[onclick*="'Notes'"] em{color:var(--r-lemonade)}
+.jd-tab[onclick*="'Activity'"].on{border-bottom-color:var(--r-sky)}.jd-tab[onclick*="'Activity'"] em{color:var(--r-sky)}
+/* kind of event and priority */
+.fam-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:1px;flex:none}
+.jd-eyebrow{color:var(--mut)}
+.jd-eyebrow .fam-dot{width:7px;height:7px;margin-right:8px}
+.jd-eyebrow .fam-name{color:var(--c-tx)}
+.jd-eyebrow .pri[data-pri="High"]{color:var(--r-tangerine)}
+.jd-eyebrow .pri[data-pri="Urgent"]{color:var(--r-coral)}
+.jd-eyebrow .pri[data-pri="Low"]{color:var(--r-pewter)}
+/* Schedule: setups in Sky Blue, events in the colour of their kind */
+.chip.setup{background:var(--r-sky);border-color:var(--r-sky);color:var(--r-ink)}
+.chip.ev{background:var(--c);border-color:var(--c);color:var(--c-on)}
+.chip.setup:hover,.chip.ev:hover{filter:brightness(1.12)}
+.chip.setup:hover{background:var(--r-sky)}.chip.ev:hover{background:var(--c)}
+.wk-bar.su{background:var(--r-sky);border-color:var(--r-sky);color:var(--r-ink)}
+.wk-bar.ev{background:var(--c,var(--r-orange));border-color:var(--c,var(--r-orange));color:var(--c-on,var(--r-ink))}
+.dy-tag.su{background:var(--r-sky);border-color:var(--r-sky);color:var(--r-ink)}
+.dy-tag.ev{background:var(--c,var(--r-orange));border-color:var(--c,var(--r-orange));color:var(--c-on,var(--r-ink))}
+.fam-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;padding-top:10px;border-top:1px solid var(--hair);font-size:11.5px;color:var(--mut)}
+.fam-legend span{display:inline-flex;align-items:center;gap:6px}
+.fam-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 </style>
 </head>
 <body>
@@ -1228,6 +1298,39 @@ const SMETA={
  'Completed':['#009739','rgba(0,151,57,.18)'],
  'Cancelled':['#e02927','rgba(224,41,39,.16)']
 };
+/* ===== ROTARY EVENT COLOURS =====
+   Each job card carries the colour of its kind of event, in Rotary brand colours. These are the same groups as the
+   Google Calendar sync in the DVI Cloud script (keep the two lists in step). The colour follows the Event type; clear
+   words in the event name (ministry, budget, wedding, kwanjula...) win over the type. Completed jobs turn grey. */
+const EVENT_FAMILIES=[
+ // [key, label, colour, text colour on dark, text colour on the colour, whole words, name wins over type]
+ ['wedding','Weddings','#d41367','#e96bb0','#fff',/\b(weddings?|kwanjula|kuhingira|okuhingira|marriage|nikah)\b/,true],
+ ['government','Government','#009739','#009739','#06070b',/\b(government|ministry|minister|parliament|state house|presidential|budget)\b/,true],
+ ['expo','Exhibitions & expos','#ffd100','#ffd100','#06070b',/\b(exhibitions?|expo|fair|trade show|showcase)\b/],
+ ['show','Concerts, shows & graduations','#e02927','#ff8189','#fff',/\b(graduations?|commencement|concerts?|festival|party|birthday|shows?|gala|music|awards?|premiere)\b/],
+ ['corporate','Corporate, AGMs & launches','#901f93','#a05cbf','#fff',/\b(agm|annual general|board|corporate|retreat|dinner|launch|cocktail)\b/],
+ ['conference','Conferences & meetings','#0067c8','#b9d9eb','#fff',/\b(conferences?|symposium|workshop|seminar|summit|congress|training|forum|meetings?)\b/],
+ ['sport','Runs & sports','#93d500','#93d500','#06070b',/\b(run|marathon|sports?|race|tournament|match|walk)\b/],
+ ['wedding','Weddings','#d41367','#e96bb0','#fff',/\b(introduction|engagement|bridal)\b/]
+];
+const FAM_SETUP=['setup','Setup & build','#00a2e0','#00a2e0','#06070b'];
+const FAM_OTHER=['other','Other events','#ff7600','#ff8f1c','#06070b'];
+const FAM_DONE=['done','Completed','#898a8d','#b1b1b1','#06070b'];
+const FAM_DRAFT=['draft','Drafts (not confirmed)','#c6bcd0','#c6bcd0','#06070b'];
+function famObj(f,byName){return {key:f[0],label:f[1],c:f[2],tx:f[3],on:f[4],byName:!!byName};}
+function jobFamily(j){
+ if(j&&j.status==='Completed')return famObj(FAM_DONE);
+ if(j&&j.status==='Draft')return famObj(FAM_DRAFT);
+ const ty=String(j&&j.typeId?nameOf('eventTypes',j.typeId):'').toLowerCase(),nm=String(j&&j.event||'').toLowerCase();
+ const find=(t,strong)=>EVENT_FAMILIES.find(f=>(!strong||f[6])&&f[5].test(t));
+ const strong=find(nm,true),byType=ty&&find(ty);
+ return famObj(strong||byType||find(nm)||FAM_OTHER,!!strong&&(!byType||byType[0]!==strong[0]));   // byName: the name, not the type, chose the colour
+}
+function famStyle(j){const f=jobFamily(j);return `--c:${f.c};--c-tx:${f.tx};--c-on:${f.on}`;}
+function famLegendHTML(){
+ const seen=new Set(),items=[FAM_SETUP,...EVENT_FAMILIES,FAM_OTHER,FAM_DRAFT,FAM_DONE].filter(f=>!seen.has(f[0])&&seen.add(f[0]));
+ return `<div class="fam-legend">${items.map(f=>`<span><i style="background:${f[2]}"></i>${f[1]}</span>`).join('')}</div>`;
+}
 const KINDS={
  clients:{label:'Clients / Companies',sing:'Client',icon:'🏢',fields:[['name','Company / client name *'],['contact','Contact person'],['phone','Phone']]},
  venues:{label:'Venues',sing:'Venue',icon:'📍',fields:[['name','Venue name *'],['area','Area / City']]},
@@ -2054,6 +2157,7 @@ function printJob(id){
  win.document.write(buildPrintDocument(j,title));
  win.document.close();
  win.focus();
+ calendarSyncJob(id,true);   // printing also brings the Google Calendar entries up to date
 }
 function printDeliveryNote(id){
  const j=state.jobs.find(x=>x.id===id);if(!j)return;
@@ -2064,6 +2168,7 @@ function printDeliveryNote(id){
  win.document.write(buildDeliveryNoteDocument(j,title));
  win.document.close();
  win.focus();
+ calendarSyncJob(id,true);   // printing the delivery note also brings the Google Calendar entries up to date
 }
 function cleanFilePart(s){return String(s||'').replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim();}
 function jobCardFileName(j){
@@ -2085,6 +2190,7 @@ async function downloadJobPdf(id,kind){
  const j=state.jobs.find(x=>x.id===id);if(!j||pdfBusy)return;
  const dn=kind==='delivery',name=(dn?deliveryNoteFileName(j):jobCardFileName(j))+'.pdf';
  pdfBusy=true;toast('Preparing '+name+'…');
+ calendarSyncJob(id,true);   // saving a PDF also brings the Google Calendar entries up to date
  const fr=document.createElement('iframe');
  try{
   for(const src of PDF_LIBS)await loadScriptOnce(src);
@@ -2136,8 +2242,7 @@ async function downloadJobPdf(id,kind){
 }
 function buildPrintDocument(j,title){
  const base=location.href.slice(0,location.href.lastIndexOf('/')+1);
- const calUrl=dviGoogleCalendarUrl(j);
- const calBtn=calUrl?`<a href="${esc(calUrl)}" target="_blank" rel="noopener">Google Calendar</a>`:`<button disabled>Google Calendar</button>`;
+ const calBtn='';   // Google Calendar fills itself when a job card is saved or printed, so the print window no longer offers a hand-made calendar entry
  const fonts='<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&display=swap" rel="stylesheet">';
  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><base href="${esc(base)}">${fonts}<style>${printDocCSS()}</style></head><body><div class="print-tools">${calBtn}<button onclick="window.print()">Print / Save PDF</button><button onclick="if(window.opener&&window.opener.downloadJobPdf)window.opener.downloadJobPdf('${j.id}')">Download PDF</button></div>${buildPrintHTML(j)}<script>window.addEventListener('load',()=>(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(()=>window.print(),300)));<\/script></body></html>`;
 }
@@ -2219,11 +2324,24 @@ body{background:#e9e6df;color:#1b1b1b;font-family:'Segoe UI','Helvetica Neue',He
 function deliveryNoteCSS(){
  return `.dn .pc-band{padding:13px 18px}.dn .pc-jc{font-size:19px}.dn-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.dn-meta div{border:1px solid #333;padding:8px 9px;min-height:46px}.dn-meta span{display:block;font-size:9.5px;color:#555;text-transform:uppercase;letter-spacing:.8px;font-weight:700}.dn-meta b{display:block;margin-top:4px;font-size:12px}.dn-note{margin:12px 0 0;border:1px solid #333;border-left:5px solid #f7a81b;background:#fffaf0;padding:10px 12px;font-size:11.3px;line-height:1.5}.dn-items{width:100%;border-collapse:collapse;margin-top:12px}.dn-items th{background:#f3e3b3;border:1px solid #333;padding:7px 8px;font-size:10px;text-align:left;letter-spacing:.45px}.dn-items td{border:1px solid #333;padding:8px;font-size:11.2px;vertical-align:top}.dn-items .num{width:30px;text-align:center;color:#777}.dn-items .qty{width:22%}.dn-items .remarks{width:31%}.dn-remarks{border:1px solid #333;margin-top:12px;padding:10px 12px;min-height:96px}.dn-remarks h4{border:0;margin:0 0 8px;padding:0;font-size:11px;letter-spacing:1px}.dn-write-line{border-bottom:1px solid #111;height:20px;margin-top:9px}.dn-accept{margin-top:12px;border:1px solid #333;background:#f7f7f7;padding:10px 12px;font-size:10.9px;line-height:1.45}.dn-sign{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px;break-inside:avoid}.dn-signbox{border:1px solid #333;padding:12px;min-height:142px}.dn-signbox b{display:block;font-size:11px;letter-spacing:1px;margin-bottom:12px}.dn-line{display:grid;grid-template-columns:82px 1fr;gap:9px;align-items:end;margin-top:14px}.dn-line span{font-size:9.6px;color:#555;text-transform:uppercase;letter-spacing:.7px}.dn-line i{display:block;border-bottom:1px solid #111;height:20px}.dn-footer-note{margin-top:10px;font-size:9.8px;color:#444;line-height:1.45}@media(max-width:700px){.dn-meta,.dn-sign{grid-template-columns:1fr}}`;
 }
-function addJobToCalendar(id){
- const j=state.jobs.find(x=>x.id===id);if(!j)return;
-	 const url=dviGoogleCalendarUrl(j);
+function addJobToCalendar(id){calendarSyncJob(id,false);}
+/* Google Calendar updates itself through DVI Cloud: on every save or edit (Classic or Pro), when a job card is printed,
+   and from the "Update Google Calendar" button. The calendar entries are made by the DVI Cloud script, so nobody adds them by hand. */
+function calendarByHand(j,why){   // until DVI Cloud's calendar updates are switched on, the button still offers the old hand-made entry
+ const url=dviGoogleCalendarUrl(j);
  if(!url){toast('Add an event date before posting to Google Calendar','err');return;}
- window.open(url,'_blank','noopener');
+ confirmBox(why+' Open Google Calendar to add '+j.no+' by hand?',()=>window.open(url,'_blank','noopener'));
+}
+async function calendarSyncJob(id,quiet){
+ const j=state.jobs.find(x=>x.id===id);if(!j)return;
+ if(!cloudCfg)loadCloudConfig();
+ if(!cloudEndpointReady()){if(!quiet)calendarByHand(j,'This device is not connected to DVI Cloud, which keeps Google Calendar up to date.');return;}
+ try{
+  const r=await cloudJsonp('calendar',{job:id},25000);
+  if(r&&r.ok&&typeof r.created==='number'){const n=(r.created||0)+(r.updated||0)+(r.removed||0);if(n||!quiet)toast(n?'Google Calendar updated for '+j.no:'Google Calendar is up to date for '+j.no);}
+  else if(r&&(r.off||r.ok)){if(!quiet)calendarByHand(j,'Automatic Google Calendar updates are not switched on in DVI Cloud yet.');}   // r.off: new script not switched on; r.ok without counts: the old script
+  else if(!quiet)toast((r&&r.error)||'Google Calendar did not update','err');
+ }catch(e){if(!quiet)toast(e.message||'Google Calendar did not update','err');}
 }
 function addDaysISO(iso,days){
  const d=new Date(iso+'T00:00');d.setDate(d.getDate()+days);
@@ -2727,7 +2845,7 @@ function renderDashboard(){
   if(!su.length&&!evs.length)continue;
   const lab=d===0?'Today':d===1?'Tomorrow':WEEKDAYS[dt.getDay()]+', '+fmtDateObj(dt);
   const rows=su.map(j=>`<div class="ag-item" style="--c:#00a2e0" onclick="openView('${j.id}')"><div class="ag-type">Setup</div><div class="ag-main"><b>${esc(j.event)}</b><span>${esc(nameOf('venues',j.venueId))} · ${esc(nameOf('clients',j.clientId))}</span></div>${statusPill(j.status)}</div>`)
-   .concat(evs.map(j=>`<div class="ag-item" style="--c:#f7a81b" onclick="openView('${j.id}')"><div class="ag-type">Event</div><div class="ag-main"><b>${esc(j.event)}</b><span>${esc(nameOf('venues',j.venueId))} · ${esc(nameOf('clients',j.clientId))}</span></div>${statusPill(j.status)}</div>`));
+   .concat(evs.map(j=>`<div class="ag-item" style="${famStyle(j)}" onclick="openView('${j.id}')"><div class="ag-type">Event</div><div class="ag-main"><b>${esc(j.event)}</b><span>${esc(nameOf('venues',j.venueId))} · ${esc(nameOf('clients',j.clientId))}</span></div>${statusPill(j.status)}</div>`));
   ag+=`<div class="ag-day" style="--i:${di++}"><div class="ag-lab">${lab}</div>${rows.join('')}</div>`;
  }
  $('dAgenda').innerHTML=ag||'<div class="empty">Nothing scheduled in the next 7 days.<br>Create a job card and it will appear here.</div>';
@@ -2754,7 +2872,7 @@ function renderJobs(){
  $('jobsCount').textContent=list.length+' of '+state.jobs.length+' job cards';
  if(!list.some(j=>j.id===selectedJobId))selectedJobId=list.length?list[0].id:null;
  $('jobsList').innerHTML=list.map(j=>{const sub=[j.clientId?nameOf('clients',j.clientId):'',j.venueId?nameOf('venues',j.venueId):''].filter(x=>x&&x!=='—').join(' · ');
-  return `<button type="button" class="jl-item${j.id===selectedJobId?' on':''}" data-id="${j.id}" onclick="selectJob(this.dataset.id)"><div class="jl-row"><span class="jl-no">${esc(j.no)}</span>${statusPill(j.status)}</div><div class="jl-title">${esc(j.event)}</div><div class="jl-sub">${esc(sub||'No client or venue yet')}</div><div class="jl-meta"><span>${NI.cal}${jobShortDates(j)}</span><span>${NI.crew}${j.crew.length}</span><span>${NI.kit}${j.equipment.length}</span>${stockFlagHTML(j,sIdx)}</div></button>`;}).join('');
+  return `<button type="button" class="jl-item${j.id===selectedJobId?' on':''}" data-id="${j.id}" onclick="selectJob(this.dataset.id)"><div class="jl-row"><span class="jl-no">${esc(j.no)}</span>${statusPill(j.status)}</div><div class="jl-title"><i class="fam-dot" style="${famStyle(j)}"></i>${esc(j.event)}</div><div class="jl-sub">${esc(sub||'No client or venue yet')}</div><div class="jl-meta"><span>${NI.cal}${jobShortDates(j)}</span><span>${NI.crew}${j.crew.length}</span><span>${NI.kit}${j.equipment.length}</span>${stockFlagHTML(j,sIdx)}</div></button>`;}).join('');
  $('jobsList').style.display=list.length?'':'none';
  $('jobsEmpty').style.display=list.length?'none':'';
  $('jobsEmpty').innerHTML=state.jobs.length?'No job cards match your filters.'
@@ -2777,7 +2895,7 @@ function renderScheduleMonth(){
   const su=state.jobs.filter(j=>setupCovers(j,iso)&&j.status!=='Cancelled');
   const evs=state.jobs.filter(j=>{const f=j.eventFrom,to=j.eventTo||j.eventFrom;return f&&f<=iso&&iso<=to&&j.status!=='Cancelled';});
   let chips=su.map(j=>`<div class="chip setup" onclick="openView('${j.id}')" title="Setup — ${esc(j.event)}">${esc(j.event)}</div>`)
-   .concat(evs.map(j=>`<div class="chip" style="border-color:${SMETA[j.status][0]};color:${SMETA[j.status][0]}" onclick="openView('${j.id}')" title="${esc(j.event)} (${j.status})">${esc(j.event)}</div>`));
+   .concat(evs.map(j=>`<div class="chip ev" style="${famStyle(j)}" onclick="openView('${j.id}')" title="${esc(j.event)} (${j.status})">${esc(j.event)}</div>`));
   let more='';
   if(chips.length>3){more=`<div class="chip more" onclick="calDay='${iso}';setCalView('day')">+${chips.length-3} more</div>`;chips=chips.slice(0,3);}
   h+=`<div class="cal-cell${iso===t?' today':''}"><div class="cal-d" onclick="calDay='${iso}';setCalView('day')" title="Open this day">${d}</div>${chips.join('')}${more}</div>`;
@@ -3362,7 +3480,7 @@ function jobDetailHTML(j,idx,inModal){
  else pane=`<ul class="jd-feed">${[...j.history].reverse().map(h=>`<li><time>${fmtDT(h.ts)}</time><span>${esc(visibleHistoryText(h.text))}</span></li>`).join('')}</ul>`;
  return `<div class="jd-head">
   <div class="jd-main">
-   <div class="jd-eyebrow">${esc(j.typeId?nameOf('eventTypes',j.typeId):'Job card')} · ${esc(j.priority||'Normal')} priority</div>
+   <div class="jd-eyebrow" style="${famStyle(j)}"><i class="fam-dot"></i><span class="fam-name">${esc(j.typeId?nameOf('eventTypes',j.typeId):'Job card')}${(f=>f.byName?' · '+esc(f.label):'')(jobFamily(j))}</span> · <span class="pri" data-pri="${esc(j.priority||'Normal')}">${esc(j.priority||'Normal')} priority</span></div>
    <h2>${esc(j.event)}</h2>
    <div class="jd-where">${esc(where||'No client or venue yet')}</div>
    <div class="jd-ids"><span class="jl-no">${esc(j.no)}</span>${statusPill(j.status)}<span>Created by ${esc(jobCardCreator(j)||'—')}</span>${shortN?`<span class="sv sv-short">${shortN} item${shortN>1?'s':''} short on stock</span>`:''}</div>
@@ -3372,7 +3490,7 @@ function jobDetailHTML(j,idx,inModal){
    <button class="gold-btn sm" onclick="printJob('${j.id}')">${NI.print}Print</button>
    <button class="ghost-btn sm" onclick="downloadJobPdf('${j.id}')">Download PDF</button>
    <button class="ghost-btn sm" onclick="printDeliveryNote('${j.id}')">Delivery note</button>
-   <button class="ghost-btn sm" onclick="addJobToCalendar('${j.id}')">Google Calendar</button>
+   <button class="ghost-btn sm" onclick="addJobToCalendar('${j.id}')" title="Make sure this job card's Google Calendar entries are up to date">Update Google Calendar</button>
    <button class="ghost-btn sm" onclick="duplicateJob('${j.id}')">Duplicate</button>
    <button class="ghost-btn sm" onclick="${inModal?'closeView();':''}openJobModal('${j.id}')">Edit</button>
    ${j.status!=='Cancelled'?`<button class="ghost-btn sm" onclick="setJobStatus('${j.id}','Cancelled')">Cancel job</button>`:''}
@@ -3437,6 +3555,7 @@ function renderSchedule(){
  if(!$('calGrid'))return;
  if(!calDay)calDay=todayISO();
  renderScheduleMonth();
+ if(!$('famLegend')&&$('calOther'))$('calOther').insertAdjacentHTML('afterend','<div id="famLegend">'+famLegendHTML()+'</div>');
  document.querySelectorAll('#calViews button').forEach(b=>b.classList.toggle('on',b.dataset.v===calView));
  $('calTgSetup').classList.toggle('on',calShowSetup);$('calTgEvent').classList.toggle('on',calShowEvent);
  const mon=$('calMonth'),box=$('calOther');
@@ -3465,7 +3584,7 @@ function renderCalWeek(box){
    const ph=(calShowEvent&&jobEventCovers(j,d))?'ev':(calShowSetup&&setupCovers(j,d))?'su':'';
    if(ph&&cur&&cur.ph===ph&&cur.b===i-1)cur.b=i;else if(ph){cur={ph,a:i,b:i};seg.push(cur);}else cur=null;
   });
-  return `<div class="wk-row"><div class="wk-lab" onclick="openView('${j.id}')" title="Open ${esc(j.no)}"><span class="jl-no">${esc(j.no)}</span><i class="wk-dot" style="background:${SMETA[j.status][0]}"></i><b>${esc(j.event)}</b></div><div class="wk-track">${days.map((d,i)=>`<span class="wk-bg${d===t?' today':''}" style="grid-column:${i+1}"></span>`).join('')}${seg.map(x=>`<button type="button" class="wk-bar ${x.ph}" style="grid-column:${x.a+1}/${x.b+2}" onclick="openView('${j.id}')" title="${esc((x.ph==='su'?'Setup · ':'Event · ')+j.event+' · '+j.status)}">${x.ph==='su'?'Setup':esc(j.event)}</button>`).join('')}</div></div>`;
+  return `<div class="wk-row"><div class="wk-lab" onclick="openView('${j.id}')" title="Open ${esc(j.no)}"><span class="jl-no">${esc(j.no)}</span><i class="wk-dot" style="background:${SMETA[j.status][0]}"></i><b>${esc(j.event)}</b></div><div class="wk-track">${days.map((d,i)=>`<span class="wk-bg${d===t?' today':''}" style="grid-column:${i+1}"></span>`).join('')}${seg.map(x=>`<button type="button" class="wk-bar ${x.ph}" style="grid-column:${x.a+1}/${x.b+2};${x.ph==='ev'?famStyle(j):''}" onclick="openView('${j.id}')" title="${esc((x.ph==='su'?'Setup · ':'Event · ')+j.event+' · '+j.status)}">${x.ph==='su'?'Setup':esc(j.event)}</button>`).join('')}</div></div>`;
  }).join('');
  box.innerHTML=`<div class="wk">${head}${rows||'<div class="cal-empty">Nothing booked this week.</div>'}</div>`;
 }
@@ -3473,7 +3592,7 @@ function renderCalDay(box){
  const d=calDay,{su,ev}=calJobsOn(d),jobs=[...new Set([...su,...ev])];
  $('calLabel').textContent=calDow(d)+', '+fmtD(d);
  $('calSummary').textContent=su.length+' setup'+(su.length===1?'':'s')+' · '+ev.length+' event'+(ev.length===1?'':'s');
- const card=(j,k)=>`<div class="dy-job" onclick="openView('${j.id}')"><span class="dy-tag ${k}">${k==='su'?'Setup':'Event'}</span><div class="dy-main"><div class="jl-row"><span class="jl-no">${esc(j.no)}</span>${statusPill(j.status)}</div><b>${esc(j.event)}</b><span>${esc(calWhere(j)||'No venue yet')}</span><em>${esc(jobSiteManager(j)||'No site manager')} · ${j.crew.length} crew · ${j.equipment.length} items</em></div></div>`;
+ const card=(j,k)=>`<div class="dy-job" onclick="openView('${j.id}')"><span class="dy-tag ${k}"${k==='ev'?` style="${famStyle(j)}"`:''}>${k==='su'?'Setup':'Event'}</span><div class="dy-main"><div class="jl-row"><span class="jl-no">${esc(j.no)}</span>${statusPill(j.status)}</div><b>${esc(j.event)}</b><span>${esc(calWhere(j)||'No venue yet')}</span><em>${esc(jobSiteManager(j)||'No site manager')} · ${j.crew.length} crew · ${j.equipment.length} items</em></div></div>`;
  const people=[];jobs.forEach(j=>j.crew.forEach(c=>{if(c.techId)people.push({name:crewDisplayName(c.techId),role:c.roleId?nameOf('roles',c.roleId):'Crew',job:j,on:!!c.signedIn});}));
  const outs=state.jobs.filter(j=>STOCK_HOLDS.includes(j.status)&&(stockDays(j)||[])[0]===d);
  const backs=state.jobs.filter(j=>STOCK_HOLDS.includes(j.status)&&(stockDays(j)||[])[1]===d);
@@ -3489,7 +3608,7 @@ function renderCalDay(box){
 function renderCalAgenda(box){
  const start=calDay,t=todayISO(),end=addDaysISO(start,29);
  $('calLabel').textContent=fmtShort(start)+' – '+fmtShort(end)+' '+end.slice(0,4);
- const row=(j,k)=>`<div class="ag2-row" onclick="openView('${j.id}')"><span class="dy-tag ${k}">${k==='su'?'Setup':'Event'}</span><b>${esc(j.event)}</b><span class="muted">${esc(calWhere(j))}</span>${statusPill(j.status)}</div>`;
+ const row=(j,k)=>`<div class="ag2-row" onclick="openView('${j.id}')"><span class="dy-tag ${k}"${k==='ev'?` style="${famStyle(j)}"`:''}>${k==='su'?'Setup':'Event'}</span><b>${esc(j.event)}</b><span class="muted">${esc(calWhere(j))}</span>${statusPill(j.status)}</div>`;
  let h='',n=0;
  for(let d=start;d<=end;d=addDaysISO(d,1)){
   const{su,ev}=calJobsOn(d);if(!su.length&&!ev.length)continue;
