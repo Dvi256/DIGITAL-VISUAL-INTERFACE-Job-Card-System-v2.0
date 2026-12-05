@@ -15,6 +15,8 @@
      are remembered for 400 days (tombstones), so an old copy cannot bring them back;
    - a device whose copy suddenly lacks many records (cleared or damaged browser data) does not delete them
      everywhere;
+   - a device joining for the first time adds its job cards and records; a record DVI Cloud already has keeps DVI
+     Cloud's details, with the blanks filled in from the device (December 2026);
    - two new job cards given the same number on different devices: the one DVI Cloud did not have yet gets the
      next free number, with a note in its Activity.
    Pure functions only: no storage, no network, no page. */
@@ -352,6 +354,18 @@ var DviMerge = (function () {
         if (n && (n in byName)) remap[x.id] = byName[n];
       });
     });
+    // A client, venue, person, item … DVI Cloud already has (same id, or same name) keeps DVI Cloud's details, and
+    // gets what this device filled in where DVI Cloud's copy is blank (a phone number, a contact person …). So do the
+    // company details.
+    LISTS.forEach(function (k) {
+      if (k === 'jobs') return;
+      var have = index(out[k]);
+      arr(l[k]).forEach(function (x) {
+        if (!isObj(x) || x.id == null) return;
+        fillBlanks((x.id in have) ? have[x.id] : (remap[x.id] ? have[remap[x.id]] : null), x);
+      });
+    });
+    if (isObj(l.company)) { if (!isObj(out.company)) out.company = {}; fillBlanks(out.company, l.company); }
     mine.forEach(function (j) { remapIds(j, remap); });
     var wanted = Object.create(null);
     function want(x) {
@@ -379,6 +393,13 @@ var DviMerge = (function () {
     if (mine.length) notes.push({ kind: 'joined', jobs: mine.length });
     out.meta = clone(r.meta) || {};
     return out;
+  }
+  // Fields of from that are filled in where to is blank (texts and numbers only; the id and name are left alone).
+  function fillBlanks(to, from) {
+    if (!isObj(to) || !isObj(from) || to === from) return;
+    Object.keys(from).forEach(function (f) {
+      if (f !== 'id' && f !== 'name' && blank(to[f]) && !blank(from[f]) && typeof from[f] !== 'object') to[f] = from[f];
+    });
   }
   // Two job cards with the same number: the one DVI Cloud already had (else the older) keeps it.
   function renumber(s, remote, now, notes) {

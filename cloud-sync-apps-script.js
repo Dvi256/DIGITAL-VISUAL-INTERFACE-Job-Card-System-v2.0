@@ -30,6 +30,10 @@
   one file per device. A device that cannot save its copy does not join. Import Backup in the app opens these files.
   All records stay on the devices themselves and in this Google account (its own Drive and Sheets storage).
   BLOCKED_CLIENTS lists browsers that are kept off this cloud.
+
+  SELF-CHECK (added December 2026): the web app link with ?action=joincheck compares every safety copy with the
+  records in this cloud: for each device, how many of its job cards are here, deleted later on purpose, or missing.
+  It also lists the devices that have saved here (name, first and last save). It only reads; nothing is changed.
 */
 
 const SPREADSHEET_NAME = 'DVI Job Card Cloud Database';
@@ -47,6 +51,9 @@ const DEVICE_COPY_FOLDER = 'Device copies before joining';
 const DEVICE_COPY_DAY_KEY = 'DVI_DEVICE_COPIES_TODAY';
 const DEVICE_COPY_DAY_LIMIT = 60;
 const DEVICE_COPY_MAX_CHARS = 9000000;
+// SELF-CHECK (see above): the devices that saved here, the most recent first.
+const DEVICES_KEY = 'DVI_CLOUD_DEVICES';
+const DEVICES_MAX = 40;
 // Browsers kept off this cloud, by the device ID shown in the app's Settings, with what they are told. Such a browser
 // is given no records and none of its records are saved: they stay on that device. In a copy of this script for
 // another company, leave it empty: {}.
@@ -83,6 +90,8 @@ function doGet(e) {
     } else if (action === 'calendar') {
       // >>> CALENDAR: the app asks for this when a job card is printed or "Update Google Calendar" is clicked
       out = syncDviCalendar_(readState_(), String((e.parameter && e.parameter.job) || ''), 20, 15000);
+    } else if (action === 'joincheck') {
+      out = joinCheck_();                  // see SELF-CHECK above
     } else {
       const meta = getMeta_();
       out = { ok: true, protocol: SYNC_PROTOCOL, message: 'DVI Google Drive cloud sync ready', updatedAt: meta.updatedAt || 0, account: meta.account || effectiveEmail_(), driveFileUrl: meta.driveFileUrl || '' };
@@ -149,7 +158,121 @@ function saveDeviceCopy_(body) {
   const name = device + ' – ' + when + ' – ' + jobs + (jobs === 1 ? ' job card' : ' job cards') + '.json';
   const file = folder.createFile(name, text, DRIVE_FILE_MIME);
   file.setDescription('Safety copy of the records on ' + device + ' (device ID ' + String(body.client || '').slice(0, 40) + '), made just before it joined. Import Backup in the app opens this file.');
+  withLock_(5000, () => {
+    const devices = deviceLog_(props, body, 'copy', Date.now());
+    if (devices) props.setProperty(DEVICES_KEY, devices);
+  });
   return { ok: true, protocol: SYNC_PROTOCOL, file: name, jobs: jobs };
+}
+
+// SELF-CHECK: the devices that saved here, as the text to store under DEVICES_KEY ('' if it cannot be worked out).
+// kind: 'save' (records saved) or 'copy' (safety copy made). Never throws: it must not stop a save.
+function deviceLog_(props, body, kind, at) {
+  try {
+    const id = String(body.client || '').slice(0, 40);
+    if (!id) return '';
+    let all = {};
+    try { all = JSON.parse(props.getProperty(DEVICES_KEY) || '{}') || {}; } catch (err) { all = {}; }
+    const d = all[id] || { first: at, saves: 0, copies: 0 };
+    d.name = String(body.clientName || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    d.last = at;
+    if (kind === 'copy') d.copies = (Number(d.copies) || 0) + 1;
+    else { d.saves = (Number(d.saves) || 0) + 1; d.protocol = Number(body.protocol) || 1; }
+    all[id] = d;
+    const keep = {};
+    Object.keys(all).sort((a, b) => (Number(all[b].last) || 0) - (Number(all[a].last) || 0)).slice(0, DEVICES_MAX).forEach(k => { keep[k] = all[k]; });
+    return JSON.stringify(keep);
+  } catch (err) {
+    return '';
+  }
+}
+
+// SELF-CHECK: is everything each device had just before it joined still here? Reads only.
+function joinCheck_() {
+  const snap = withLock_(10000, () => ({ rev: getRev_(), state: readState_() }));
+  const state = snap.state && Array.isArray(snap.state.jobs) ? snap.state : { jobs: [] };
+  const lists = ['jobs', 'clients', 'venues', 'technicians', 'roles', 'equipment', 'eventTypes'];
+  const tombs = state.tombstones && typeof state.tombstones === 'object' ? state.tombstones : {};
+  const byId = {}, byName = {};
+  lists.forEach(k => {
+    byId[k] = {}; byName[k] = {};
+    (Array.isArray(state[k]) ? state[k] : []).forEach(x => {
+      if (!x || x.id == null) return;
+      byId[k][x.id] = x;
+      const n = checkName_(x);
+      if (n) byName[k][n] = 1;
+    });
+  });
+  const copies = [];
+  const parent = driveFolder_(false);
+  const found = parent ? parent.getFoldersByName(DEVICE_COPY_FOLDER) : null;
+  if (found && found.hasNext()) {
+    const files = found.next().getFiles(), list = [];
+    while (files.hasNext()) {
+      const f = files.next();
+      if (!f.isTrashed()) list.push(f);
+    }
+    list.sort((a, b) => b.getDateCreated().getTime() - a.getDateCreated().getTime());
+    list.slice(0, 100).forEach(f => copies.push(checkCopy_(f, lists, byId, byName, tombs)));
+  }
+  let devices = {};
+  try { devices = JSON.parse(PropertiesService.getScriptProperties().getProperty(DEVICES_KEY) || '{}') || {}; } catch (err) { devices = {}; }
+  return {
+    ok: true, protocol: SYNC_PROTOCOL, rev: snap.rev, jobs: state.jobs.length,
+    allPresent: copies.every(c => !c.error && !c.missing.length && !c.newerOnDevice.length),
+    copies: copies,
+    devices: Object.keys(devices).map(id => Object.assign({ id: id }, devices[id])).sort((a, b) => (Number(b.last) || 0) - (Number(a.last) || 0))
+  };
+}
+
+function checkName_(x) {
+  return String((x && x.name) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// One safety copy against the records here. missing: job cards that are not here and were not deleted on purpose;
+// newerOnDevice: job cards whose copy on the device was changed after the one here (a change that did not come in).
+function checkCopy_(file, lists, byId, byName, tombs) {
+  const out = { file: file.getName(), made: file.getDateCreated().getTime(), jobs: 0, inCloud: 0, deletedLater: 0, missing: [], newerOnDevice: [], records: { missing: [], differ: [] } };
+  let st;
+  try { st = JSON.parse(file.getBlob().getDataAsString()); } catch (err) { out.error = 'could not be read'; return out; }
+  if (st && st.state && Array.isArray(st.state.jobs)) st = st.state;
+  if (!st || !Array.isArray(st.jobs)) { out.error = 'no job cards in the file'; return out; }
+  const stamp = x => Number(x && (x.updatedAt || x.createdAt)) || 0;
+  const gone = (k, id) => !!(tombs[k] && Number(tombs[k][id]));
+  out.jobs = st.jobs.length;
+  st.jobs.forEach(j => {
+    if (!j || j.id == null) return;
+    const here = byId.jobs[j.id];
+    if (here) {
+      out.inCloud++;
+      if (stamp(j) > stamp(here) && out.newerOnDevice.length < 50) out.newerOnDevice.push({ id: j.id, no: String(j.no || ''), event: String(j.event || '').slice(0, 80) });
+    } else if (gone('jobs', j.id)) out.deletedLater++;
+    else if (out.missing.length < 50) out.missing.push({ id: j.id, no: String(j.no || ''), event: String(j.event || '').slice(0, 80) });
+  });
+  // Clients, venues, crew … : not here under their ID or name (and not deleted on purpose), or here without a detail
+  // the device had (DVI Cloud kept its own value).
+  lists.forEach(k => {
+    if (k === 'jobs' || !Array.isArray(st[k])) return;
+    st[k].forEach(x => {
+      if (!x || x.id == null) return;
+      const here = byId[k][x.id], label = k + ': ' + String(x.name || x.id).slice(0, 60);
+      if (!here) {
+        if (!byName[k][checkName_(x)] && !gone(k, x.id) && out.records.missing.length < 50) out.records.missing.push(label);
+      } else if (!checkKept_(x, here) && out.records.differ.length < 50) out.records.differ.push(label);
+    });
+  });
+  return out;
+}
+
+// Every detail the device's copy of a record had is in the one here. Blank fields on the device do not count, nor a
+// crew member's list of roles that only repeats the main role (the two looks of the app fill that in differently).
+function checkKept_(device, here) {
+  return Object.keys(device || {}).every(k => {
+    const v = device[k];
+    if (v === '' || v === null || v === undefined || (Array.isArray(v) && !v.length)) return true;
+    if (k === 'roles' && Array.isArray(v) && v.length === 1 && v[0] === device.role) return true;
+    return DviMerge.same(v, here[k]);
+  });
 }
 
 function respond_(e, obj) {
@@ -230,7 +353,7 @@ function saveState_(body) {
     }
     const newRev = rev + 1;
     writeStateUnlocked_(next, body.client || '', body.clientName || '', savedAt, newRev);
-    noteSave_(String(body.saveId || ''), newRev, savedAt);
+    noteSave_(String(body.saveId || ''), newRev, savedAt, body);
     return { ok: true, written: true, rev: newRev, state: next, savedAt };
   } finally {
     lock.releaseLock();
@@ -243,9 +366,14 @@ function writeStateUnlocked_(state, client, clientName, savedAt, rev) {
   const text = JSON.stringify(state);
   const drive = writeDriveBackup_(state, client, clientName, savedAt);
   const rows = [['type', 'part', 'value']];
+  // Google Sheets reads a cell that starts with = + or - as a formula, and drops a leading ', so no piece of the
+  // records may start with one of them: such a piece starts a few characters earlier instead.
   let chunks = 0;
-  for (let i = 0; i < text.length; i += CHUNK_SIZE) {
-    rows.push(['state', String(chunks++), text.slice(i, i + CHUNK_SIZE)]);
+  for (let i = 0; i < text.length;) {
+    let end = Math.min(i + CHUNK_SIZE, text.length);
+    while (end < text.length && end > i + 1 && "=+-'".indexOf(text.charAt(end)) >= 0) end--;
+    rows.push(['state', String(chunks++), text.slice(i, end)]);
+    i = end;
   }
   rows.push(['meta', 'updatedAt', String(savedAt)]);
   rows.push(['meta', 'client', String(client || '')]);
@@ -267,12 +395,15 @@ function getRev_() {
   return Number(sheetMeta_().rev) || 0;
 }
 
-function noteSave_(saveId, rev, at) {
+function noteSave_(saveId, rev, at, body) {
   const props = PropertiesService.getScriptProperties();
   let saves = [];
   try { saves = JSON.parse(props.getProperty(SAVES_KEY) || '[]'); } catch (err) { saves = []; }
   if (saveId) saves.push({ id: saveId, rev, at });
-  props.setProperties({ [REV_KEY]: String(rev), [SAVES_KEY]: JSON.stringify(saves.slice(-60)) });
+  const out = { [REV_KEY]: String(rev), [SAVES_KEY]: JSON.stringify(saves.slice(-60)) };
+  const devices = body ? deviceLog_(props, body, 'save', at) : '';   // see SELF-CHECK
+  if (devices) out[DEVICES_KEY] = devices;
+  props.setProperties(out);
 }
 
 function savedRev_(saveId) {
@@ -298,7 +429,14 @@ function withLock_(ms, fn) {
 
 function readState_() {
   const text = readStateText_();
-  if (text) return JSON.parse(text);
+  if (text) {
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      // The Sheet copy is damaged: every save also writes the records to the Drive file, so read that instead.
+      console.warn('The Sheet copy of the records could not be read, so the Drive copy is used: ' + err);
+    }
+  }
   return readDriveState_();
 }
 
@@ -1119,6 +1257,18 @@ var DviMerge = (function () {
         if (n && (n in byName)) remap[x.id] = byName[n];
       });
     });
+    // A client, venue, person, item … DVI Cloud already has (same id, or same name) keeps DVI Cloud's details, and
+    // gets what this device filled in where DVI Cloud's copy is blank (a phone number, a contact person …). So do the
+    // company details.
+    LISTS.forEach(function (k) {
+      if (k === 'jobs') return;
+      var have = index(out[k]);
+      arr(l[k]).forEach(function (x) {
+        if (!isObj(x) || x.id == null) return;
+        fillBlanks((x.id in have) ? have[x.id] : (remap[x.id] ? have[remap[x.id]] : null), x);
+      });
+    });
+    if (isObj(l.company)) { if (!isObj(out.company)) out.company = {}; fillBlanks(out.company, l.company); }
     mine.forEach(function (j) { remapIds(j, remap); });
     var wanted = Object.create(null);
     function want(x) {
@@ -1146,6 +1296,13 @@ var DviMerge = (function () {
     if (mine.length) notes.push({ kind: 'joined', jobs: mine.length });
     out.meta = clone(r.meta) || {};
     return out;
+  }
+  // Fields of from that are filled in where to is blank (texts and numbers only; the id and name are left alone).
+  function fillBlanks(to, from) {
+    if (!isObj(to) || !isObj(from) || to === from) return;
+    Object.keys(from).forEach(function (f) {
+      if (f !== 'id' && f !== 'name' && blank(to[f]) && !blank(from[f]) && typeof from[f] !== 'object') to[f] = from[f];
+    });
   }
   // Two job cards with the same number: the one DVI Cloud already had (else the older) keeps it.
   function renumber(s, remote, now, notes) {
