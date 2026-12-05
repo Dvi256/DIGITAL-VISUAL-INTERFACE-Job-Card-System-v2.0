@@ -24,6 +24,12 @@
   are combined with DVI Cloud's here (DviMerge, at the end of this file), so it can add and update records but
   never wipe anything. Such a copy is not given DVI Cloud's records: it would replace its own job cards with them,
   losing those made only on that device. It is told to refresh instead, and its job cards stay on that device.
+
+  SAFETY COPIES (added December 2026): before a device joins DVI Cloud for the first time, the app saves a copy of
+  that device's records in this account's Google Drive (DVI Job Card Cloud Backups › Device copies before joining),
+  one file per device. A device that cannot save its copy does not join. Import Backup in the app opens these files.
+  All records stay on the devices themselves and in this Google account (its own Drive and Sheets storage).
+  BLOCKED_CLIENTS lists browsers that are kept off this cloud.
 */
 
 const SPREADSHEET_NAME = 'DVI Job Card Cloud Database';
@@ -36,13 +42,26 @@ const DRIVE_FILE_MIME = 'application/json';
 const SYNC_PROTOCOL = 2;                  // combining (see COMBINING above)
 const REV_KEY = 'DVI_CLOUD_REV';          // revision of the records: +1 at every save
 const SAVES_KEY = 'DVI_CLOUD_SAVES';      // the latest saves, so a device can check that its save went in
+// SAFETY COPIES (see above): where they go, and a brake on how many can be made in a day.
+const DEVICE_COPY_FOLDER = 'Device copies before joining';
+const DEVICE_COPY_DAY_KEY = 'DVI_DEVICE_COPIES_TODAY';
+const DEVICE_COPY_DAY_LIMIT = 60;
+const DEVICE_COPY_MAX_CHARS = 9000000;
+// Browsers kept off this cloud, by the device ID shown in the app's Settings, with what they are told. Such a browser
+// is given no records and none of its records are saved: they stay on that device. In a copy of this script for
+// another company, leave it empty: {}.
+const BLOCKED_CLIENTS = {
+  xmvmn16b1fgfnk: 'This browser was used for practice on 5 December 2026, so DVI Cloud does not take its records. They stay on this device.'
+};
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const action = String(p.action || 'ping').toLowerCase();
   let out;
   try {
-    if (action === 'load' && Number(p.sync) !== SYNC_PROTOCOL) {
+    if ((action === 'load' || action === 'rev') && blockedClient_(p.client)) {
+      out = blockedAnswer_(p.client);   // see BLOCKED_CLIENTS
+    } else if (action === 'load' && Number(p.sync) !== SYNC_PROTOCOL) {
       // A copy of the app from before December 2026 (see COMBINING above): no records for it.
       out = { ok: false, outdated: true, protocol: SYNC_PROTOCOL, error: 'This copy of the app is out of date, so it was not synced. Its job cards are safe on this device. Press Ctrl+F5 (on a phone, close the tab and open the app again).' };
     } else if (action === 'load') {
@@ -79,18 +98,58 @@ function doPost(e) {
   try {
     const body = JSON.parse((e.postData && e.postData.contents) || '{}');
     const action = String(body.action || 'save').toLowerCase();
-    if (action !== 'save') throw new Error('Unsupported action');
-    if (!body.state || !Array.isArray(body.state.jobs)) throw new Error('Invalid DVI state payload');
-    const res = saveState_(body);
-    out = { ok: res.ok, protocol: SYNC_PROTOCOL, rev: res.rev, conflict: !!res.conflict, updatedAt: res.savedAt || 0 };
-    // >>> CALENDAR: bring the calendar in line with what was just saved. It can never undo or block the save.
-    if (res.written) {
-      try { out.calendar = syncDviCalendar_(res.state, '', 15, 3000); } catch (calErr) { console.warn('Calendar sync: ' + calErr); }
+    if (blockedClient_(body.client)) {
+      out = blockedAnswer_(body.client);   // see BLOCKED_CLIENTS: nothing is saved
+    } else if (action === 'devicecopy') {
+      out = saveDeviceCopy_(body);         // see SAFETY COPIES above
+    } else {
+      if (action !== 'save') throw new Error('Unsupported action');
+      if (!body.state || !Array.isArray(body.state.jobs)) throw new Error('Invalid DVI state payload');
+      const res = saveState_(body);
+      out = { ok: res.ok, protocol: SYNC_PROTOCOL, rev: res.rev, conflict: !!res.conflict, updatedAt: res.savedAt || 0 };
+      // >>> CALENDAR: bring the calendar in line with what was just saved. It can never undo or block the save.
+      if (res.written) {
+        try { out.calendar = syncDviCalendar_(res.state, '', 15, 3000); } catch (calErr) { console.warn('Calendar sync: ' + calErr); }
+      }
     }
   } catch (err) {
     out = { ok: false, error: String((err && err.message) || err) };
   }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function blockedClient_(client) {
+  return Object.prototype.hasOwnProperty.call(BLOCKED_CLIENTS, String(client || '').toLowerCase());
+}
+
+function blockedAnswer_(client) {
+  return { ok: false, blocked: true, protocol: SYNC_PROTOCOL, error: BLOCKED_CLIENTS[String(client || '').toLowerCase()] };
+}
+
+// SAFETY COPIES: one device's records as they were just before it joined, in a file of their own (never combined).
+function saveDeviceCopy_(body) {
+  const state = body.state;
+  if (!state || !Array.isArray(state.jobs)) throw new Error('Invalid DVI state payload');
+  const text = JSON.stringify(state, null, 2);
+  if (text.length > DEVICE_COPY_MAX_CHARS) throw new Error('This device has too many records for a safety copy.');
+  const zone = Session.getScriptTimeZone();
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), zone, 'yyyy-MM-dd');
+  let count = {};
+  try { count = JSON.parse(props.getProperty(DEVICE_COPY_DAY_KEY) || '{}'); } catch (err) { count = {}; }
+  const made = count.day === today ? Number(count.n) || 0 : 0;
+  if (made >= DEVICE_COPY_DAY_LIMIT) throw new Error('Too many safety copies were made today. Please try again tomorrow.');
+  props.setProperty(DEVICE_COPY_DAY_KEY, JSON.stringify({ day: today, n: made + 1 }));
+  const parent = driveFolder_(true);
+  const found = parent.getFoldersByName(DEVICE_COPY_FOLDER);
+  const folder = found.hasNext() ? found.next() : parent.createFolder(DEVICE_COPY_FOLDER);
+  const device = String(body.clientName || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Device';
+  const when = /^\d{4}-\d{2}-\d{2} \d{2}\.\d{2}$/.test(String(body.localTime || '')) ? String(body.localTime) : Utilities.formatDate(new Date(), zone, 'yyyy-MM-dd HH.mm');
+  const jobs = state.jobs.length;
+  const name = device + ' – ' + when + ' – ' + jobs + (jobs === 1 ? ' job card' : ' job cards') + '.json';
+  const file = folder.createFile(name, text, DRIVE_FILE_MIME);
+  file.setDescription('Safety copy of the records on ' + device + ' (device ID ' + String(body.client || '').slice(0, 40) + '), made just before it joined. Import Backup in the app opens this file.');
+  return { ok: true, protocol: SYNC_PROTOCOL, file: name, jobs: jobs };
 }
 
 function respond_(e, obj) {

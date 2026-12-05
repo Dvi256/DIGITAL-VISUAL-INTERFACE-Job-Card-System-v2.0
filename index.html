@@ -2143,6 +2143,11 @@ function saveCloudSettings(){
  if(cloudEndpointReady()&&cloudCfg.auto)cloudPull({auto:true});
 }
 function setCloudMode(on){
+ if(on&&cloudJoinChoice()!=='cloud'){   // joining goes through the join screen: safety copy first
+  if($('cloudLiveToggle'))$('cloudLiveToggle').checked=false;
+  if($('cloudAuto'))$('cloudAuto').checked=false;
+  cloudJoinOpen();return;
+ }
  if(!cloudCfg)loadCloudConfig();
  cloudCfg.auto=!!on;
  saveCloudConfig();
@@ -2286,6 +2291,110 @@ function applyCloudState(next,label){
  renderAll();
  if(label)toast(label);
 }
+/* JOIN SCREEN (added 5 December 2026), shown once on each device before it first syncs. The device either joins the
+   shared cloud, after a safety copy of its records is saved in the Google Drive the cloud uses (Device copies before
+   joining), or keeps its records on this device only. Nothing is sent before that choice, and joining never deletes
+   this device's job cards. Classic and Pro (pro/websync.js) use the same screen and the same stored choice.
+   h: cloudName, later, state(), clientId(), deviceName(), endpoint(), join(info), local(info), download(state, name) */
+const CLOUD_JOIN_KEY='dvi_cloud_join_v1';
+function cloudJoinChoice(){try{const v=JSON.parse(localStorage.getItem(CLOUD_JOIN_KEY)||'null');return v&&(v.choice==='cloud'||v.choice==='local')?v.choice:'';}catch(e){return '';}}
+async function dviJoinCopy(endpoint,body){
+ const ctl=typeof AbortController==='function'?new AbortController():null,timer=ctl?setTimeout(()=>ctl.abort(),60000):0;
+ try{
+  const r=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ctl?ctl.signal:undefined});
+  const text=await r.text();
+  try{return JSON.parse(text);}catch(e){return {ok:false,error:'unexpected answer'};}
+ }catch(e){return {ok:false,error:ctl&&ctl.signal.aborted?'no answer':'not reachable'};}
+ finally{clearTimeout(timer);}
+}
+function dviJoinScreen(h){
+ if(document.getElementById('dviJoin'))return;
+ const name=h.cloudName||'the cloud',jobsOf=()=>{const s=h.state();return s&&Array.isArray(s.jobs)?s.jobs:[];};
+ const n=jobsOf().length,M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ const days=jobsOf().map(j=>String(j.eventFrom||j.setupFrom||j.setupDate||j.eventTo||'').slice(0,10)).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort();
+ const nice=(d,y)=>{const p=d.split('-');return (+p[2])+' '+M[+p[1]-1]+(y?' '+p[0]:'');};
+ const a=days[0],b=days[days.length-1],range=!a?'':a===b?nice(a,1):nice(a,a.slice(0,4)!==b.slice(0,4))+' – '+nice(b,1);
+ const btn='padding:10px 14px;border-radius:6px;font:inherit;cursor:pointer;';
+ const el=document.createElement('div');
+ el.id='dviJoin';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','dviJoinTitle');
+ el.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,7,10,.86);font:14px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:#e9e9ea;text-align:left';
+ el.innerHTML='<div style="width:100%;max-width:460px;background:#15161a;border:1px solid rgba(247,168,27,.3);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55)">'
+  +'<div style="padding:16px 22px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#f7a81b;font-weight:600">Once on each device</div>'
+  +'<div id="dviJoinTitle" role="heading" aria-level="2" style="margin-top:3px;font-size:20px;font-weight:300;color:#fff"></div></div>'
+  +'<div style="padding:15px 22px 18px"><div id="dviJoinCount" style="font-size:15px;color:#fff"></div>'
+  +'<div id="dviJoinText" style="margin:8px 0 14px;color:#c9cad0"></div>'
+  +'<div id="dviJoinMsg" role="status" style="display:none;margin:0 0 12px;padding:9px 11px;border-radius:6px;font-size:13px"></div>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" id="dviJoinYes" style="'+btn+'flex:1 1 230px;border:0;background:#f7a81b;color:#111;font-weight:600"></button>'
+  +'<button type="button" id="dviJoinNo" style="'+btn+'flex:1 1 170px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#e9e9ea">Keep on this device only</button></div>'
+  +'<div style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;color:#8d8f98"><span id="dviJoinLater"></span>'
+  +'<button type="button" id="dviJoinFile" style="padding:0;border:0;background:none;color:#f7a81b;font:inherit;text-decoration:underline;cursor:pointer">Also download a copy to this device</button></div></div></div>';
+ document.body.appendChild(el);
+ const q=id=>el.querySelector('#'+id),stamp=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return [d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),p(d.getHours())+'.'+p(d.getMinutes())];};
+ q('dviJoinTitle').textContent='Join '+name;
+ const strong=document.createElement('span');strong.style.fontWeight='600';
+ strong.textContent=n?'This device has '+n+(n===1?' job card':' job cards'):'This device has no job cards yet.';
+ q('dviJoinCount').appendChild(strong);
+ if(n&&range){const r=document.createElement('span');r.style.color='#a9abb3';r.textContent=' ('+range+')';q('dviJoinCount').appendChild(r);}
+ q('dviJoinText').textContent=n?'Joining adds them to '+name+', so every phone and computer that joins works on the same job cards. Nothing on this device is deleted. First, a safety copy of this device\'s records is saved in the Google Drive that '+name+' uses.'
+  :'Joining brings in the job cards already in '+name+', so every phone and computer that joins works on the same job cards.';
+ q('dviJoinYes').textContent=n?'Save a safety copy and join':'Join '+name;
+ q('dviJoinLater').textContent=h.later||'You can change this later in Settings.';
+ if(!n)q('dviJoinFile').style.display='none';
+ let busy=false;
+ const msg=(text,bad)=>{const m=q('dviJoinMsg');m.style.display=text?'block':'none';m.textContent=text||'';m.style.border='1px solid '+(bad?'rgba(255,107,107,.55)':'rgba(255,255,255,.14)');m.style.color=bad?'#ffb4b4':'#d9dae0';};
+ const lock=on=>{busy=on;['dviJoinYes','dviJoinNo'].forEach(id=>{q(id).disabled=on;q(id).style.opacity=on?'.6':'1';});};
+ const keep=v=>{try{localStorage.setItem(CLOUD_JOIN_KEY,JSON.stringify(v));return true;}catch(e){return false;}};
+ const close=()=>{window.removeEventListener('storage',onStore);el.remove();};
+ // The choice was made in another tab of this browser.
+ function onStore(e){if(e.key!==CLOUD_JOIN_KEY)return;const c=cloudJoinChoice();if(!c)return;close();if(c==='cloud')h.join({other:true});else h.local({other:true});}
+ window.addEventListener('storage',onStore);
+ q('dviJoinYes').onclick=async()=>{
+  if(busy)return;lock(true);
+  const st=h.state(),count=st&&Array.isArray(st.jobs)?st.jobs.length:0,info={choice:'cloud',at:Date.now(),jobs:count};
+  if(count){
+   msg('Saving the safety copy…');
+   const t=stamp(),res=await dviJoinCopy(h.endpoint(),{action:'deviceCopy',protocol:2,client:h.clientId(),clientName:h.deviceName(),localTime:t[0]+' '+t[1],savedAt:Date.now(),state:st});
+   if(!res||res.ok!==true){
+    lock(false);
+    msg(res&&res.blocked&&res.error?res.error:'The safety copy could not be saved, so this device has not joined. Its job cards are safe here. Check the internet connection and try again.'+(res&&res.error?' ('+res.error+')':''),true);
+    return;
+   }
+   info.file=String(res.file||'');
+  }
+  if(!keep(info)){lock(false);msg('This browser could not store the choice. Nothing was sent.',true);return;}
+  close();h.join(info);
+ };
+ q('dviJoinNo').onclick=()=>{if(busy)return;keep({choice:'local',at:Date.now(),jobs:jobsOf().length});close();h.local({});};
+ q('dviJoinFile').onclick=()=>{
+  const st=h.state(),file='DVI-jobcards-backup-'+stamp()[0]+'.json';
+  if(h.download)h.download(st,file);
+  else{const x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(st,null,2)],{type:'application/json'}));x.download=file;document.body.appendChild(x);x.click();x.remove();}
+  msg('A copy was downloaded to this device: '+file);
+ };
+ setTimeout(()=>{try{q('dviJoinYes').focus();}catch(e){}},0);
+}
+// Classic's side of the join screen. Joining, or keeping the records local, sets this device's DVI Cloud switch.
+function cloudSetAuto(on){
+ loadCloudConfig();cloudCfg.auto=!!on;saveCloudConfig();
+ if($('cloudLiveToggle'))$('cloudLiveToggle').checked=cloudCfg.auto;
+ if($('cloudAuto'))$('cloudAuto').checked=cloudCfg.auto;
+ renderCloudStatus();configureCloudLiveSync();
+}
+function cloudJoinOpen(){
+ dviJoinScreen({
+  cloudName:'DVI Cloud',
+  state:()=>state,clientId:cloudClientId,deviceName:currentDeviceName,
+  endpoint:()=>{if(!cloudCfg)loadCloudConfig();return cloudCfg.endpoint;},
+  download:(s,name)=>dl(name,JSON.stringify(s,null,2),'application/json'),
+  join:info=>{
+   cloudSetAuto(true);
+   if(info.other){dviCloud().sync({live:true});return;}
+   toast(info.file?'Safety copy saved. Joining DVI Cloud…':'Joining DVI Cloud…');
+   dviCloud().sync({}).then(r=>{if(r&&r.ok&&!r.queued)toast('This device is in DVI Cloud ✓');});
+  },
+  local:info=>{cloudSetAuto(false);if(!info.other)toast('Job cards stay on this device only. You can join DVI Cloud later in Settings.');}
+ });
+}
 /* DVI Cloud sync, protocol 2 (December 2026): see DviCloudEngine and DviMerge in the script above.
    Changes made on several devices are combined record by record instead of one device's copy replacing the rest. */
 let dviCloudEngine=null;
@@ -2306,6 +2415,14 @@ function dviCloud(){
   note:(text,type)=>toast(text,type),
   synced:info=>{if(!cloudCfg)loadCloudConfig();const now=Date.now();cloudCfg.lastPull=now;cloudCfg.lastOk=now;if(info&&info.sent)cloudCfg.lastPush=now;saveCloudConfig();renderCloudStatus();}
  });
+ // Nothing reaches DVI Cloud before this device has chosen to join it (the join screen above).
+ const engineSync=dviCloudEngine.sync;
+ dviCloudEngine.sync=opts=>{
+  const c=cloudJoinChoice();
+  if(c==='cloud')return engineSync(opts);
+  if(!c||!(opts&&opts.live)||(cloudCfg&&cloudCfg.auto))cloudJoinOpen();
+  return Promise.resolve({ok:false,waiting:true});
+ };
  return dviCloudEngine;
 }
 // Automatic checks (opening the page, every 15 seconds, focus) and Restore Latest.
@@ -3820,7 +3937,7 @@ function importJSON(inp){
    const d=normalizeImportedState(raw);
    if(!d||!Array.isArray(d.jobs))throw 0;
    const label=raw&&raw.state?'Google Drive backup':'backup';
-   confirmBox('Replace ALL current data with this '+label+' ('+d.jobs.length+' job cards)?'+(cloudLiveEnabled()?' With DVI Cloud on, every device gets these records.':''),()=>{state=ensureStateShape(d);syncCompanyBranding();if(cloudLiveEnabled())dviCloud().markForce();save();renderAll();toast('Backup restored ✓');});
+   confirmBox('Replace ALL current data with this '+label+' ('+d.jobs.length+' job cards)?'+(cloudLiveEnabled()?' With DVI Cloud on, every device gets these records.':''),()=>{state=ensureStateShape(d);syncCompanyBranding();if(cloudLiveEnabled()&&cloudJoinChoice()==='cloud')dviCloud().markForce();save();renderAll();toast('Backup restored ✓');});
   }catch(e){toast('Invalid backup file','err');}
   inp.value='';
  };
@@ -4334,7 +4451,8 @@ function init(){
   const n=new Date();calY=n.getFullYear();calM=n.getMonth();
   renderAll();
   configureCloudLiveSync();
-  if(cloudLiveEnabled())setTimeout(()=>cloudPull({auto:true}),900);
+  // Once on each device, before it first syncs: join DVI Cloud (after a safety copy) or keep the records local.
+  if(cloudLiveEnabled()){if(cloudJoinChoice()==='cloud')setTimeout(()=>cloudPull({auto:true}),900);else cloudJoinOpen();}
   // Two looks, one set of records: a save made in Pro (or another tab) on this device is taken at once, as a
   // cloud download would be. A job card opened in Pro (#job/<id>) opens here too.
   window.addEventListener('storage',e=>{if(e.key!==DB||e.newValue===null)return;try{const s=JSON.parse(e.newValue);if(!s||!Array.isArray(s.jobs))return;state=ensureStateShape(s);syncCompanyBranding();renderAll();}catch(_){}});
