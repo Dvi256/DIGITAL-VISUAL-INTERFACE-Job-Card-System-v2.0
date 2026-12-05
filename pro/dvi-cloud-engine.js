@@ -9,7 +9,9 @@
       DVI Cloud takes them only if no other device saved in between; otherwise this device combines again.
    Every 15 seconds (while the page is visible) a device asks only for the revision number, a few bytes, and
    syncs fully only when something changed here or in DVI Cloud. If the connection drops before DVI Cloud
-   confirms a save, the next sync asks whether that save went in, so the device knows what it shared. */
+   confirms a save, the next sync asks whether that save went in, so the device knows what it shared.
+   Requests for the records carry sync=2. DVI Cloud does not hand its records to a copy of the app from before
+   December 2026, because that copy would replace its own job cards with them. */
 var DviCloudEngine = (function () {
   'use strict';
   var PROTOCOL = 2;
@@ -114,7 +116,7 @@ var DviCloudEngine = (function () {
       h.status('busy', 'Syncing…', 'Combining this device\'s records with DVI Cloud.');
       for (var attempt = 1; attempt <= 5; attempt++) {
         var pending = readPending();
-        var res = await h.jsonp('load', pending ? { saveId: pending.saveId } : {}, 30000);
+        var res = await h.jsonp('load', pending ? { sync: PROTOCOL, saveId: pending.saveId } : { sync: PROTOCOL }, 30000);
         checkCloud(res);
         if (pending) {                                                  // the answer to the last save was lost: did it go in?
           if (Number(res.savedRev) > 0) writeBase(Number(res.savedRev), pending.state);
@@ -160,7 +162,7 @@ var DviCloudEngine = (function () {
     }
     async function restore() {
       h.status('busy', 'Syncing…', 'Getting DVI Cloud\'s records.');
-      var res = await h.jsonp('load', {}, 30000);
+      var res = await h.jsonp('load', { sync: PROTOCOL }, 30000);
       checkCloud(res);
       var rev = Number(res.rev) || 0;
       if (!res.state || !Array.isArray(res.state.jobs)) { h.synced({ rev: rev, empty: true }); return { ok: true, empty: true }; }

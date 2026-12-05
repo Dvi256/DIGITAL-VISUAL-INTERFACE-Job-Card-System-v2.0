@@ -22,7 +22,8 @@
   sends the revision its records were combined with; if another device saved in between, the save is refused
   and that device combines again. A copy of the app from before December 2026 sends no revision: its records
   are combined with DVI Cloud's here (DviMerge, at the end of this file), so it can add and update records but
-  never wipe anything.
+  never wipe anything. Such a copy is not given DVI Cloud's records: it would replace its own job cards with them,
+  losing those made only on that device. It is told to refresh instead, and its job cards stay on that device.
 */
 
 const SPREADSHEET_NAME = 'DVI Job Card Cloud Database';
@@ -41,7 +42,10 @@ function doGet(e) {
   const action = String(p.action || 'ping').toLowerCase();
   let out;
   try {
-    if (action === 'load') {
+    if (action === 'load' && Number(p.sync) !== SYNC_PROTOCOL) {
+      // A copy of the app from before December 2026 (see COMBINING above): no records for it.
+      out = { ok: false, outdated: true, protocol: SYNC_PROTOCOL, error: 'This copy of the app is out of date, so it was not synced. Its job cards are safe on this device. Press Ctrl+F5 (on a phone, close the tab and open the app again).' };
+    } else if (action === 'load') {
       // The records and their revision are read together, never in the middle of a save.
       out = withLock_(10000, () => {
         const rev = getRev_();
