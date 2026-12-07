@@ -539,7 +539,8 @@ function readDriveState_() {
    - Printing a job card, or "Update Google Calendar" in the app, updates that job card's entries (see doGet).
    - A safety check every 15 minutes catches anything missed.
    Each job card gets a "Setup" entry (teal) and an "Event" entry coloured by the kind of event, with the client,
-   venue, dates, site manager, crew, equipment, notes and a link back to the job card. Completed jobs turn grey.
+   venue, dates, site manager, crew, equipment and notes. Completed jobs turn grey. The entries carry no link to
+   the app (CAL_SYNC.jobCardLink), because people outside the company may see the calendar.
    Cancelled or deleted job cards lose their entries. Only entries this script made are ever changed, plus an
    entry someone typed by hand for the same event on the same dates, which is adopted instead of duplicated.
 
@@ -558,7 +559,10 @@ const CAL_SYNC = {
   emoji: true,             // a small symbol at the start of each title
   keepPastDays: 45,        // job cards that ended longer ago than this are left as they are
   adoptManualEntries: true,
-  appUrl: 'https://dvi256.github.io/DIGITAL-VISUAL-INTERFACE-Job-Card-System-v2.0/'
+  // A link back to the job card at the foot of each entry, with a note to change the job card instead: the app's
+  // address here, or '' for none. DVI shows none (December 2026): people outside the company may see the calendar,
+  // and the app's address is only given to people the company knows.
+  jobCardLink: ''
 };
 const CAL_PROP = 'dvical:';  // one script property per job card: its calendar entry ids and a fingerprint
 const CAL_ON = 'DVI_CALENDAR_ON';  // set by installCalendarSync, removed by removeCalendarSync
@@ -752,9 +756,11 @@ function calDescription_(j, look, type) {
     add('NOTES');
     add(String(j.notes));
   }
-  add('');
-  add('Open the job card: ' + CAL_SYNC.appUrl + '#job/' + encodeURIComponent(j.id));
-  add('Updated automatically by the DVI Job Card System. Change the job card, not this calendar entry.');
+  if (CAL_SYNC.jobCardLink) {   // see CAL_SYNC: none for DVI
+    add('');
+    add('Open the job card: ' + CAL_SYNC.jobCardLink + '#job/' + encodeURIComponent(j.id));
+    add('Updated automatically by the DVI Job Card System. Change the job card, not this calendar entry.');
+  }
   return lines.join('\n').slice(0, 7900);
 }
 
