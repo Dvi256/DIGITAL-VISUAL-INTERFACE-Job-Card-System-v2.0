@@ -31,13 +31,14 @@
     shared cloud, after a safety copy of its records is saved in the Google Drive the cloud uses (Device copies before
     joining), or keeps its records on this device only. Nothing is sent before that choice, and joining never deletes
     this device's job cards. Classic and Pro (pro/websync.js) use the same screen and the same stored choice.
-    h: cloudName, later, state(), clientId(), deviceName(), endpoint(), join(info), local(info), download(state, name) */
+    h: cloudName, later, state(), clientId(), deviceName(), endpoint(), join(info), local(info), download(state, name),
+       askCode(answer, retry): DVI Cloud asks for the access code first (see ACCESS CODE below) */
  const CLOUD_JOIN_KEY='dvi_cloud_join_v1';
  function cloudJoinChoice(){try{const v=JSON.parse(localStorage.getItem(CLOUD_JOIN_KEY)||'null');return v&&(v.choice==='cloud'||v.choice==='local')?v.choice:'';}catch(e){return '';}}
  async function dviJoinCopy(endpoint,body){
   const ctl=typeof AbortController==='function'?new AbortController():null,timer=ctl?setTimeout(()=>ctl.abort(),60000):0;
   try{
-   const r=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),signal:ctl?ctl.signal:undefined});
+   const r=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({},body,{code:cloudCode()})),signal:ctl?ctl.signal:undefined});
    const text=await r.text();
    try{return JSON.parse(text);}catch(e){return {ok:false,error:'unexpected answer'};}
   }catch(e){return {ok:false,error:ctl&&ctl.signal.aborted?'no answer':'not reachable'};}
@@ -92,6 +93,7 @@
     const t=stamp(),res=await dviJoinCopy(h.endpoint(),{action:'deviceCopy',protocol:2,client:h.clientId(),clientName:h.deviceName(),localTime:t[0]+' '+t[1],savedAt:Date.now(),state:st});
     if(!res||res.ok!==true){
      lock(false);
+     if(res&&res.needCode&&h.askCode){msg('');h.askCode(res,()=>{if(el.isConnected)q('dviJoinYes').click();});return;}   // see ACCESS CODE: the code first, then join
      msg(res&&res.blocked&&res.error?res.error:'The safety copy could not be saved, so this device has not joined. Its job cards are safe here. Check the internet connection and try again.'+(res&&res.error?' ('+res.error+')':''),true);
      return;
     }
@@ -109,6 +111,62 @@
   };
   setTimeout(()=>{try{q('dviJoinYes').focus();}catch(e){}},0);
  }
+ /* ACCESS CODE (added 7 December 2026). DVI Cloud can ask for the company's access code before it answers (it is set
+    in the DVI Cloud script: see ACCESS CODE there). Every request to DVI Cloud carries the code this device keeps, or
+    an empty one until it has it. When DVI Cloud asks for the code, this screen asks once and keeps it on this device,
+    for Classic and Pro alike. Without the code DVI Cloud gives nothing and takes nothing, and the job cards on this
+    device are not touched. A wrong or old code is forgotten at once, so it is never sent again.
+    h: cloudName, changed, check(code) → DVI Cloud's answer to that code, done(info), later() */
+ const CLOUD_CODE_KEY='dvi_cloud_code_v1';
+ function cloudCode(){try{return String(localStorage.getItem(CLOUD_CODE_KEY)||'');}catch(e){return '';}}
+ function dviCodeScreen(h){
+  if(document.getElementById('dviCode'))return;
+  const name=h.cloudName||'the cloud',btn='padding:10px 14px;border-radius:6px;font:inherit;cursor:pointer;';
+  const el=document.createElement('div');
+  el.id='dviCode';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-labelledby','dviCodeTitle');
+  el.style.cssText='position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,7,10,.86);font:14px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:#e9e9ea;text-align:left';
+  el.innerHTML='<form id="dviCodeForm" autocomplete="off" style="width:100%;max-width:420px;margin:0;background:#15161a;border:1px solid rgba(247,168,27,.3);border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.55)">'
+   +'<div style="padding:16px 22px 12px;border-bottom:1px solid rgba(255,255,255,.08)"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#f7a81b;font-weight:600">Once on each device</div>'
+   +'<div id="dviCodeTitle" role="heading" aria-level="2" style="margin-top:3px;font-size:20px;font-weight:300;color:#fff"></div></div>'
+   +'<div style="padding:15px 22px 18px"><div id="dviCodeText" style="margin:0 0 12px;color:#c9cad0"></div>'
+   +'<label for="dviCodeInput" style="display:block;margin:0 0 5px;font-size:12px;color:#a9abb3">Access code</label>'
+   +'<div style="display:flex;gap:8px"><input id="dviCodeInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" style="flex:1 1 auto;min-width:0;padding:10px 12px;border-radius:6px;border:1px solid rgba(255,255,255,.22);background:#0d0e11;color:#fff;font:inherit">'
+   +'<button type="button" id="dviCodeShow" style="'+btn+'border:1px solid rgba(255,255,255,.22);background:transparent;color:#e9e9ea">Show</button></div>'
+   +'<div id="dviCodeMsg" role="status" style="display:none;margin:12px 0 0;padding:9px 11px;border-radius:6px;font-size:13px"></div>'
+   +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"><button type="submit" id="dviCodeYes" style="'+btn+'flex:1 1 180px;border:0;background:#f7a81b;color:#111;font-weight:600">Continue</button>'
+   +'<button type="button" id="dviCodeNo" style="'+btn+'flex:1 1 120px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#e9e9ea">Not now</button></div>'
+   +'<div id="dviCodeLater" style="margin-top:12px;font-size:12px;color:#8d8f98"></div></div></form>';
+  document.body.appendChild(el);
+  const q=id=>el.querySelector('#'+id);
+  q('dviCodeTitle').textContent=h.changed?'The access code has changed':'Type the access code';
+  q('dviCodeText').textContent=(h.changed?'The access code for '+name+' has changed. Type the new one.':name+' asks for your company\'s access code.')+' Ask your manager for it. You type it once on this device.';
+  q('dviCodeLater').textContent='Until then, this device\'s job cards stay saved here only. Nothing is deleted.';
+  let busy=false;
+  const msg=(text,bad)=>{const m=q('dviCodeMsg');m.style.display=text?'block':'none';m.textContent=text||'';m.style.border='1px solid '+(bad?'rgba(255,107,107,.55)':'rgba(255,255,255,.14)');m.style.color=bad?'#ffb4b4':'#d9dae0';};
+  const lock=on=>{busy=on;['dviCodeYes','dviCodeNo','dviCodeInput'].forEach(id=>{q(id).disabled=on;});q('dviCodeYes').style.opacity=on?'.6':'1';};
+  const close=()=>{window.removeEventListener('storage',onStore);el.remove();};
+  // The code was typed in another tab of this browser.
+  function onStore(e){if(e.key!==CLOUD_CODE_KEY||!e.newValue)return;close();h.done({other:true});}
+  window.addEventListener('storage',onStore);
+  q('dviCodeShow').onclick=()=>{const i=q('dviCodeInput'),hid=i.type==='password';i.type=hid?'text':'password';q('dviCodeShow').textContent=hid?'Hide':'Show';i.focus();};
+  q('dviCodeForm').onsubmit=async ev=>{
+   ev.preventDefault();
+   if(busy)return;
+   const code=q('dviCodeInput').value.trim();
+   if(!code){msg('Type the access code first.',true);q('dviCodeInput').focus();return;}
+   lock(true);msg('Checking the code…');
+   let ans=null;try{ans=await h.check(code);}catch(e){ans=null;}
+   if(ans&&ans.ok===true){
+    try{localStorage.setItem(CLOUD_CODE_KEY,code);}catch(e){lock(false);msg('This browser could not keep the code.',true);return;}
+    close();h.done({});return;
+   }
+   lock(false);
+   msg(ans&&ans.wrongCode?'That code is not right. Check it with your manager and try again.':ans&&(ans.locked||ans.blocked)&&ans.error?ans.error:name+' could not be reached. Check the internet connection and try again.',true);
+   setTimeout(()=>{try{q('dviCodeInput').select();}catch(e){}},0);
+  };
+  q('dviCodeNo').onclick=()=>{if(busy)return;close();if(h.later)h.later();};
+  setTimeout(()=>{try{q('dviCodeInput').focus();}catch(e){}},0);
+ }
  // Pro's side of the join screen (the same screen and stored choice as Classic).
  function setAuto(on){readConfig();cfg.auto=!!on;writeConfig();configureLive();showReady();}
  function openJoin(){
@@ -121,7 +179,23 @@
     toast(info.file?'Safety copy saved. Joining DVI Cloud…':'Joining DVI Cloud…');
     sync({}).then(r=>{if(r&&r.ok&&!r.queued)toast('This device is in DVI Cloud ✓');});
    },
-   local:info=>{setAuto(false);if(!info.other)toast('Job cards stay on this device only. You can join DVI Cloud later in Classic › Settings.');}
+   local:info=>{setAuto(false);if(!info.other)toast('Job cards stay on this device only. You can join DVI Cloud later in Classic › Settings.');},
+   askCode:(res,retry)=>{codeLater=false;codeNeeded(res,retry);}
+  });
+ }
+ // Pro's side of the access code screen (the same screen and stored code as Classic). It opens when DVI Cloud asks for
+ // the code: at once from the join screen, otherwise only on a device that has joined DVI Cloud. After "Not now" it
+ // waits until Sync Now or Restore Latest, or until the app is opened again.
+ let codeLater=false;
+ function codeNeeded(ans,then){
+  if(ans&&ans.wrongCode){try{localStorage.removeItem(CLOUD_CODE_KEY);}catch(e){}}   // a wrong or old code is not sent again
+  if(!then&&(cloudJoinChoice()!=='cloud'||(ans&&ans.locked&&cloudCode())))return;   // not joined, or shut to new devices for the hour
+  if(codeLater||document.getElementById('dviCode'))return;
+  dviCodeScreen({
+   cloudName:'DVI Cloud',changed:!!(ans&&ans.wrongCode),
+   check:code=>jsonpRaw('rev',{code},15000),
+   done:info=>{if(!info.other)toast('Access code saved on this device ✓');if(then)then();else sync({});},
+   later:()=>{codeLater=true;setStatus('err','Access code needed','Job cards are saved on this device only until the access code is typed in. Sync Now asks for it again.');}
   });
  }
 
@@ -167,6 +241,7 @@
  function url(action,extra){
   const u=new URL(cfg.endpoint);
   u.searchParams.set('action',action);u.searchParams.set('client',cloudClientId());u.searchParams.set('t',String(Date.now()));
+  u.searchParams.set('code',cloudCode());   // see ACCESS CODE: empty until this device has the code
   for(const k in (extra||{}))if(extra[k]!=null)u.searchParams.set(k,extra[k]);
   return u.toString();
  }
@@ -174,6 +249,11 @@
  // otherwise sent to Google's "Sorry, unable to open the file" page (found on 5 Dec 2026). If this way fails, the
  // older way is tried: the connector also answers as a script that calls back (as Classic uses it).
  async function jsonp(action,extra,timeoutMs){
+  const data=await jsonpRaw(action,extra,timeoutMs);
+  if(data&&data.needCode)codeNeeded(data);   // DVI Cloud asks for the access code (see ACCESS CODE)
+  return data;
+ }
+ async function jsonpRaw(action,extra,timeoutMs){
   timeoutMs=timeoutMs||16000;
   if(typeof fetch==='function'&&typeof AbortController==='function'){
    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeoutMs);
@@ -202,7 +282,7 @@
   });
  }
  async function post(payload){
-  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
+  await fetch(cfg.endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({},payload,{code:cloudCode()}))});
  }
 
  // Put combined records in place of this device's, through Pro's own save (no time stamp added, nothing sent).
@@ -285,12 +365,13 @@
  // Restore Latest: DVI Cloud's records as they are; this device's own copy is kept aside in this browser.
  window.cloudPull=()=>{
   if(blocked()||remoteUnreadable||!cfg||!ready()){showReady();return;}
+  codeLater=false;
   confirmBox('Replace this device\'s records with DVI Cloud\'s? This device\'s own copy is kept aside in this browser.',()=>sync({restore:true}).then(r=>{if(r&&r.ok&&!r.queued)toast(r.empty?'DVI Cloud is empty.':'Latest records loaded from DVI Cloud');}));
  };
  window.cloudPush=opts=>sync({live:!!(opts&&opts.silent)});
  // Sync Now: combine this device's records with DVI Cloud's.
- window.cloudPushManual=()=>sync({}).then(r=>{if(r&&r.ok&&!r.queued)toast(r.sent?'DVI Cloud updated: changes from every device combined':'This device matches DVI Cloud');});
- window.cloudTest=()=>sync({});
+ window.cloudPushManual=()=>{codeLater=false;return sync({}).then(r=>{if(r&&r.ok&&!r.queued)toast(r.sent?'DVI Cloud updated: changes from every device combined':'This device matches DVI Cloud');});};
+ window.cloudTest=()=>{codeLater=false;return sync({});};
  window.renderCloudStatus=()=>setStatus(status.kind,status.title,status.detail);
  window.setCloudStatus=setStatus;
  window.sandboxNotice=()=>toast('That is not available in Pro on the website yet. Please use Classic for it.');

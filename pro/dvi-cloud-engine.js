@@ -11,7 +11,9 @@
    syncs fully only when something changed here or in DVI Cloud. If the connection drops before DVI Cloud
    confirms a save, the next sync asks whether that save went in, so the device knows what it shared.
    Requests for the records carry sync=2. DVI Cloud does not hand its records to a copy of the app from before
-   December 2026, because that copy would replace its own job cards with them. */
+   December 2026, because that copy would replace its own job cards with them.
+   Since 7 December 2026 the page adds the company's access code to every request (see ACCESS CODE in the page). When
+   DVI Cloud asks for it, the sync stops with "Access code needed" and nothing on this device changes. */
 var DviCloudEngine = (function () {
   'use strict';
   var PROTOCOL = 2;
@@ -64,6 +66,10 @@ var DviCloudEngine = (function () {
       return null;
     }
     function checkCloud(res) {
+      if (res && res.needCode) {                                        // DVI Cloud asks for the company's access code
+        var c = new Error(res.error || 'DVI Cloud asks for the access code. Job cards stay saved on this device.');
+        c.needCode = true; throw c;
+      }
       if (!res || res.ok === false) throw new Error((res && res.error) || 'DVI Cloud did not answer.');
       if (res.protocol !== PROTOCOL) {
         var e = new Error('DVI Cloud is running an older script, so nothing was sent. Job cards stay saved on this device.');
@@ -95,8 +101,8 @@ var DviCloudEngine = (function () {
         return await locked(function () { return opts.restore ? restore() : run(opts); });
       } catch (e) {
         var offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        h.status('err', e && e.oldCloud ? 'DVI Cloud needs updating' : (offline ? 'Offline' : 'DVI Cloud error'), (e && e.message) || 'Unable to sync');
-        if (!opts.live) h.note((e && e.message) || 'DVI Cloud sync failed', 'err');
+        h.status('err', e && e.needCode ? 'Access code needed' : e && e.oldCloud ? 'DVI Cloud needs updating' : (offline ? 'Offline' : 'DVI Cloud error'), (e && e.message) || 'Unable to sync');
+        if (!opts.live && !(e && e.needCode)) h.note((e && e.message) || 'DVI Cloud sync failed', 'err');   // the page asks for the code itself
         return { ok: false, error: e };
       } finally {
         busy = false;

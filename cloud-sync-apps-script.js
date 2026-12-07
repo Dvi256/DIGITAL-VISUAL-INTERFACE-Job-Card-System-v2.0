@@ -34,6 +34,17 @@
   SELF-CHECK (added December 2026): the web app link with ?action=joincheck compares every safety copy with the
   records in this cloud: for each device, how many of its job cards are here, deleted later on purpose, or missing.
   It also lists the devices that have saved here (name, first and last save). It only reads; nothing is changed.
+
+  ACCESS CODE (added December 2026): DVI Cloud can ask for the company's access code, so that someone who finds the
+  app's address cannot open the records. Set it once, in this Apps Script project: Project Settings › Script
+  properties › Add script property, property DVI_ACCESS_CODE, value the code. Capitals and spaces at either end do not
+  matter. From then on DVI Cloud answers only devices that send the code. Each phone or computer types it once in the
+  app (Classic or Pro) and keeps it. A device without it gets nothing and can change nothing; its job cards stay on it.
+  To change the code, change the value: every device then asks for the new one. Delete the property and DVI Cloud
+  answers anyone who has its link, as before. Wrong codes are answered slowly. After 30 wrong codes in an hour from
+  devices that have never saved here, such devices are kept out until the hour is over; devices that have saved here
+  carry on. The self-check (?action=joincheck) without the code gives counts only. The code itself is never written
+  in this file, in the app or on GitHub.
 */
 
 const SPREADSHEET_NAME = 'DVI Job Card Cloud Database';
@@ -54,6 +65,10 @@ const DEVICE_COPY_MAX_CHARS = 9000000;
 // SELF-CHECK (see above): the devices that saved here, the most recent first.
 const DEVICES_KEY = 'DVI_CLOUD_DEVICES';
 const DEVICES_MAX = 40;
+// ACCESS CODE (see above).
+const ACCESS_CODE_KEY = 'DVI_ACCESS_CODE';      // the company's access code, set in Project Settings › Script properties
+const ACCESS_WRONG_KEY = 'DVI_ACCESS_WRONG';    // wrong codes in the current hour: {since, n}
+const ACCESS_WRONG_LIMIT = 30;                  // after this many in an hour, unknown devices wait until the hour is over
 // Browsers kept off this cloud, by the device ID shown in the app's Settings, with what they are told. Such a browser
 // is given no records and none of its records are saved: they stay on that device. In a copy of this script for
 // another company, leave it empty: {}.
@@ -66,7 +81,12 @@ function doGet(e) {
   const action = String(p.action || 'ping').toLowerCase();
   let out;
   try {
-    if ((action === 'load' || action === 'rev') && blockedClient_(p.client)) {
+    const denied = accessDenied_(p.code, p.client);   // see ACCESS CODE above
+    if (denied && action === 'joincheck') {
+      out = joinCheckCounts_();            // the self-check without the code: counts only
+    } else if (denied) {
+      out = denied;
+    } else if ((action === 'load' || action === 'rev') && blockedClient_(p.client)) {
       out = blockedAnswer_(p.client);   // see BLOCKED_CLIENTS
     } else if (action === 'load' && Number(p.sync) !== SYNC_PROTOCOL) {
       // A copy of the app from before December 2026 (see COMBINING above): no records for it.
@@ -107,7 +127,10 @@ function doPost(e) {
   try {
     const body = JSON.parse((e.postData && e.postData.contents) || '{}');
     const action = String(body.action || 'save').toLowerCase();
-    if (blockedClient_(body.client)) {
+    const denied = accessDenied_(body.code, body.client);   // see ACCESS CODE above: nothing is saved without the code
+    if (denied) {
+      out = denied;
+    } else if (blockedClient_(body.client)) {
       out = blockedAnswer_(body.client);   // see BLOCKED_CLIENTS: nothing is saved
     } else if (action === 'devicecopy') {
       out = saveDeviceCopy_(body);         // see SAFETY COPIES above
@@ -133,6 +156,63 @@ function blockedClient_(client) {
 
 function blockedAnswer_(client) {
   return { ok: false, blocked: true, protocol: SYNC_PROTOCOL, error: BLOCKED_CLIENTS[String(client || '').toLowerCase()] };
+}
+
+// ACCESS CODE (see above): null when the request may go ahead, otherwise DVI Cloud's answer. code is what the device
+// sent: nothing at all from a copy of the app from before the access code (it cannot ask for the code), '' from a
+// device that does not have the code yet.
+function accessDenied_(code, client) {
+  const props = PropertiesService.getScriptProperties();
+  const want = accessNorm_(props.getProperty(ACCESS_CODE_KEY));
+  if (!want) return null;                       // no code set: DVI Cloud answers anyone who has its link, as before
+  const got = accessNorm_(code), now = Date.now(), known = knownDevice_(props, client);
+  // Many wrong codes this hour: a device that has never saved here is kept out whatever it sends, so the answer
+  // says nothing about the code and guessing gets nowhere. Devices that have saved here carry on.
+  if (!known && accessWrongCount_(props, now) >= ACCESS_WRONG_LIMIT) {
+    return { ok: false, needCode: true, locked: true, protocol: SYNC_PROTOCOL,
+      error: 'Many wrong access codes were typed in the last hour, so DVI Cloud is not letting new devices in for now. Try again in an hour. Job cards stay saved on this device.' };
+  }
+  if (got === want) return null;
+  if (got) {
+    if (!known) accessWrong_(props, now);       // not counted: a device that has saved here and still has the old code
+    Utilities.sleep(1000);                      // wrong codes are answered slowly
+  }
+  return { ok: false, needCode: true, wrongCode: !!got, protocol: SYNC_PROTOCOL,
+    error: code === undefined || code === null
+      ? 'DVI Cloud now asks for the company\'s access code. Reload the app to type it in (press Ctrl+F5; on a phone, close the tab and open the app again). Job cards stay saved on this device.'
+      : got ? 'That access code is not right. Job cards stay saved on this device.'
+        : 'DVI Cloud asks for the company\'s access code. Job cards stay saved on this device until it is typed in.' };
+}
+
+// Capitals, and spaces at either end or doubled, do not matter.
+function accessNorm_(x) {
+  return x === undefined || x === null ? '' : String(x).trim().replace(/\s+/g, ' ').toLowerCase().slice(0, 200);
+}
+
+function accessWrongCount_(props, now) {
+  try {
+    const w = JSON.parse(props.getProperty(ACCESS_WRONG_KEY) || 'null');
+    return w && now - Number(w.since) < 3600000 ? Number(w.n) || 0 : 0;
+  } catch (err) { return 0; }
+}
+
+function accessWrong_(props, now) {
+  try {
+    withLock_(3000, () => {
+      let w = null;
+      try { w = JSON.parse(props.getProperty(ACCESS_WRONG_KEY) || 'null'); } catch (err) { w = null; }
+      if (!w || !(now - Number(w.since) < 3600000)) w = { since: now, n: 0 };
+      w.n = (Number(w.n) || 0) + 1;
+      props.setProperty(ACCESS_WRONG_KEY, JSON.stringify(w));
+    });
+  } catch (err) { /* not counted */ }
+}
+
+// A device that has saved here, or saved its safety copy here (see SELF-CHECK).
+function knownDevice_(props, client) {
+  const id = String(client || '').slice(0, 40);
+  if (!id) return false;
+  try { return Object.prototype.hasOwnProperty.call(JSON.parse(props.getProperty(DEVICES_KEY) || '{}') || {}, id); } catch (err) { return false; }
 }
 
 // SAFETY COPIES: one device's records as they were just before it joined, in a file of their own (never combined).
@@ -222,6 +302,18 @@ function joinCheck_() {
     allPresent: copies.every(c => !c.error && !c.missing.length && !c.newerOnDevice.length),
     copies: copies,
     devices: Object.keys(devices).map(id => Object.assign({ id: id }, devices[id])).sort((a, b) => (Number(b.last) || 0) - (Number(a.last) || 0))
+  };
+}
+
+// The self-check for a request without the access code (see ACCESS CODE): counts only, no names, dates or job cards.
+function joinCheckCounts_() {
+  const c = joinCheck_();
+  const len = a => (Array.isArray(a) ? a.length : 0), sum = f => c.copies.reduce((n, x) => n + f(x), 0);
+  return {
+    ok: true, limited: true, protocol: SYNC_PROTOCOL, rev: c.rev, jobs: c.jobs, allPresent: c.allPresent,
+    copies: c.copies.length, copyErrors: sum(x => (x.error ? 1 : 0)), devices: c.devices.length,
+    missing: sum(x => len(x.missing)), newerOnDevice: sum(x => len(x.newerOnDevice)),
+    recordsMissing: sum(x => len(x.records && x.records.missing)), recordsDiffer: sum(x => len(x.records && x.records.differ))
   };
 }
 
@@ -926,6 +1018,8 @@ function calNorm_(s) {
      are remembered for 400 days (tombstones), so an old copy cannot bring them back;
    - a device whose copy suddenly lacks many records (cleared or damaged browser data) does not delete them
      everywhere;
+   - a device joining for the first time adds its job cards and records; a record DVI Cloud already has keeps DVI
+     Cloud's details, with the blanks filled in from the device (December 2026);
    - two new job cards given the same number on different devices: the one DVI Cloud did not have yet gets the
      next free number, with a note in its Activity.
    Pure functions only: no storage, no network, no page. */
