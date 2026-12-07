@@ -36,16 +36,34 @@
   It also lists the devices that have saved here (name, first and last save). It only reads; nothing is changed.
 
   ACCESS CODE (added December 2026): DVI Cloud can ask for the company's access code, so that someone who finds the
-  app's address cannot open the records. Set it once, in this Apps Script project: Project Settings › Script
-  properties › Add script property, property DVI_ACCESS_CODE, value the code. Capitals and spaces at either end do not
+  app's address cannot open the records. Set it with setAccessCode, just below this note. (Project Settings cannot do
+  it once the script keeps more than 50 properties, as it does with the calendar on.) The code is kept in the script's
+  properties (DVI_ACCESS_CODE), never in this file, in the app or on GitHub. Capitals and spaces at either end do not
   matter. From then on DVI Cloud answers only devices that send the code. Each phone or computer types it once in the
   app (Classic or Pro) and keeps it. A device without it gets nothing and can change nothing; its job cards stay on it.
-  To change the code, change the value: every device then asks for the new one. Delete the property and DVI Cloud
-  answers anyone who has its link, as before. Wrong codes are answered slowly. After 30 wrong codes in an hour from
-  devices that have never saved here, such devices are kept out until the hour is over; devices that have saved here
-  carry on. The self-check (?action=joincheck) without the code gives counts only. The code itself is never written
-  in this file, in the app or on GitHub.
+  To change the code, set it again: every device then asks for the new one. removeAccessCode opens DVI Cloud again to
+  anyone who has its link, as before. Wrong codes are answered slowly. After 30 wrong codes in an hour from devices
+  that have never saved here, such devices are kept out until the hour is over; devices that have saved here carry
+  on. The self-check (?action=joincheck) without the code gives counts only.
 */
+
+// SET THE ACCESS CODE (see ACCESS CODE above). Double-click TYPE_THE_CODE_HERE on the next line and type the code in
+// its place. Choose setAccessCode in the list of functions at the top of the editor and click Run. Then put
+// TYPE_THE_CODE_HERE back in its place and save, so the code is not kept in this file.
+const ACCESS_CODE_TO_SET = 'TYPE_THE_CODE_HERE';
+function setAccessCode() {
+  const code = String(ACCESS_CODE_TO_SET || '').trim().slice(0, 200);
+  if (!code || code === 'TYPE_THE_CODE_HERE') { Logger.log('Type the access code in place of TYPE_THE_CODE_HERE first. Nothing was changed.'); return; }
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty(ACCESS_CODE_KEY, code);
+  props.deleteProperty(ACCESS_WRONG_KEY);
+  Logger.log('The access code is set (' + accessNorm_(code).length + ' characters). Each device asks for it once. Now put TYPE_THE_CODE_HERE back in its place and save.');
+}
+// Opens DVI Cloud again to anyone who has its link, as before the access code.
+function removeAccessCode() {
+  PropertiesService.getScriptProperties().deleteProperty(ACCESS_CODE_KEY);
+  Logger.log('The access code is removed. DVI Cloud answers anyone who has its link again.');
+}
 
 const SPREADSHEET_NAME = 'DVI Job Card Cloud Database';
 const SPREADSHEET_ID_KEY = 'DVI_CLOUD_SPREADSHEET_ID';
@@ -66,7 +84,7 @@ const DEVICE_COPY_MAX_CHARS = 9000000;
 const DEVICES_KEY = 'DVI_CLOUD_DEVICES';
 const DEVICES_MAX = 40;
 // ACCESS CODE (see above).
-const ACCESS_CODE_KEY = 'DVI_ACCESS_CODE';      // the company's access code, set in Project Settings › Script properties
+const ACCESS_CODE_KEY = 'DVI_ACCESS_CODE';      // the company's access code, set with setAccessCode (see above)
 const ACCESS_WRONG_KEY = 'DVI_ACCESS_WRONG';    // wrong codes in the current hour: {since, n}
 const ACCESS_WRONG_LIMIT = 30;                  // after this many in an hour, unknown devices wait until the hour is over
 // Browsers kept off this cloud, by the device ID shown in the app's Settings, with what they are told. Such a browser
